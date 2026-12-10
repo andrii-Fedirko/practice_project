@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": "root=$(git rev-parse --show-toplevel 2>/dev/null || pwd); printf '%s\n' \"$(date +%Y-%m-%d\\ %H:%M:%S)\" >> \"$root/ai-tools.log\"",
+        "powershell": "$root = (git rev-parse --show-toplevel 2>$null | Select-Object -First 1); if (-not $root) { $root = (Get-Location).Path }; Add-Content -LiteralPath (Join-Path $root 'ai-tools.log') -Value (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')",
+        "timeoutSec": 10
+      }
+    ]
+  }
+}

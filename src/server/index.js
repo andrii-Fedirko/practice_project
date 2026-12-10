@@ -19,19 +19,12 @@ app.get("/api/health", (req, res) => {
 });
 
 app.get("/api/movies", async (req, res) => {
-  if (!isSupabaseConfigured) {
-    return res.status(503).json({
-      error:
-        "Supabase is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY (or SUPABASE_SERVICE_ROLE_KEY) in src/server/.env.",
-    });
-  }
-
   try {
     const movies = await getMovies();
-    res.json(movies);
+    return res.json(movies);
   } catch (error) {
     console.error("Could not load movies:", error);
-    res.status(500).json({ error: error.message });
+    return res.status(500).json({ error: error.message });
   }
 });
 

@@ -1,6 +1,6 @@
 import { Movie } from "../models/Movie.js";
 import { supabase } from "../supabaseClient.js";
-import { saveMovieLocally } from "./localMovieStore.js";
+import { getMoviesLocally, saveMovieLocally } from "./localMovieStore.js";
 
 export async function createMovie(movieInput) {
   if (!supabase) {
@@ -22,9 +22,7 @@ export async function createMovie(movieInput) {
 
 export async function getMovies() {
   if (!supabase) {
-    throw new Error(
-      "Supabase is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY (or SUPABASE_SERVICE_ROLE_KEY) in src/server/.env."
-    );
+    return getMoviesLocally();
   }
 
   const { data, error } = await supabase

@@ -45,3 +45,22 @@ export function saveMovieLocally(movieInput) {
   );
   return pendingWrite;
 }
+
+export async function getMoviesLocally() {
+  let movies;
+  try {
+    movies = JSON.parse(await readFile(storageFilePath, "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return [];
+    }
+
+    throw new Error(`Could not read local movie storage: ${error.message}`);
+  }
+
+  if (!Array.isArray(movies)) {
+    throw new Error("Local movie storage must contain a JSON array.");
+  }
+
+  return movies.map((movie) => new Movie(movie));
+}

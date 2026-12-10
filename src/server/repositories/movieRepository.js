@@ -1,5 +1,24 @@
 import { Movie } from "../models/Movie.js";
 import { supabase } from "../supabaseClient.js";
+import { saveMovieLocally } from "./localMovieStore.js";
+
+export async function createMovie(movieInput) {
+  if (!supabase) {
+    return saveMovieLocally(movieInput);
+  }
+
+  const { data, error } = await supabase
+    .from("movies")
+    .insert(movieInput)
+    .select("id, title, genre, status, review")
+    .single();
+
+  if (error) {
+    throw new Error(`Could not save movie to Supabase: ${error.message}`);
+  }
+
+  return new Movie(data);
+}
 
 export async function getMovies() {
   if (!supabase) {

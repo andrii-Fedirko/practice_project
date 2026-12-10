@@ -1,7 +1,8 @@
 import express from "express";
 import cors from "cors";
-import { getMovies } from "./repositories/movieRepository.js";
+import { createMovie, getMovies } from "./repositories/movieRepository.js";
 import { isSupabaseConfigured } from "./supabaseClient.js";
+import { validateMovieInput } from "./validation/movieInput.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -31,6 +32,28 @@ app.get("/api/movies", async (req, res) => {
   } catch (error) {
     console.error("Could not load movies:", error);
     res.status(500).json({ error: error.message });
+  }
+});
+
+app.post("/api/movies", async (req, res) => {
+  const validationError = validateMovieInput(req.body);
+  if (validationError) {
+    return res.status(400).json({ error: validationError });
+  }
+
+  const movieInput = {
+    title: req.body.title.trim(),
+    genre: typeof req.body.genre === "string" ? req.body.genre.trim() : "",
+    status: req.body.status,
+    review: typeof req.body.review === "string" ? req.body.review.trim() : "",
+  };
+
+  try {
+    const movie = await createMovie(movieInput);
+    return res.status(201).json(movie);
+  } catch (error) {
+    console.error("Could not create movie:", error);
+    return res.status(500).json({ error: error.message });
   }
 });
 

@@ -21,4 +21,15 @@
 - Database: Supabase
 
 ## How to run
-Will be added later.
+
+### Server
+1. Copy `src/server/.env.example` to `src/server/.env` and set `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
+2. In `src/server`, run `npm install` once and then `npm start`.
+
+The server starts without Supabase credentials, but `/api/movies` responds with
+a clear configuration error until they are provided. Create a Supabase table
+named `movies` with the columns `id`, `title`, `genre`, `status`, and `review`
+to use the read-only `GET /api/movies` endpoint.
+
+### Client
+In `src/client`, run `npm install` once and then `npm run dev`.

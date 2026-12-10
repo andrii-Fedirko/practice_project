@@ -9,47 +9,13 @@ const storageFilePath = fileURLToPath(
 );
 let writeQueue = Promise.resolve();
 
-async function persistMovie(movieInput) {
-  await mkdir(dirname(storageFilePath), { recursive: true });
-
-  let movies = [];
+async function readStoredMovies() {
   try {
-    movies = JSON.parse(await readFile(storageFilePath, "utf8"));
-  } catch (error) {
-    if (error.code !== "ENOENT") {
-      throw new Error(`Could not read local movie storage: ${error.message}`);
+    const movies = JSON.parse(await readFile(storageFilePath, "utf8"));
+    if (!Array.isArray(movies)) {
+      throw new Error("Local movie storage must contain a JSON array.");
     }
-  }
-
-  if (!Array.isArray(movies)) {
-    throw new Error("Local movie storage must contain a JSON array.");
-  }
-
-  const movie = new Movie({ id: randomUUID(), ...movieInput });
-  movies.push(movie);
-
-  try {
-    await writeFile(storageFilePath, JSON.stringify(movies, null, 2), "utf8");
-  } catch (error) {
-    throw new Error(`Could not save movie locally: ${error.message}`);
-  }
-
-  return movie;
-}
-
-export function saveMovieLocally(movieInput) {
-  const pendingWrite = writeQueue.then(() => persistMovie(movieInput));
-  writeQueue = pendingWrite.then(
-    () => undefined,
-    () => undefined
-  );
-  return pendingWrite;
-}
-
-export async function getMoviesLocally() {
-  let movies;
-  try {
-    movies = JSON.parse(await readFile(storageFilePath, "utf8"));
+    return movies;
   } catch (error) {
     if (error.code === "ENOENT") {
       return [];
@@ -57,10 +23,64 @@ export async function getMoviesLocally() {
 
     throw new Error(`Could not read local movie storage: ${error.message}`);
   }
+}
 
-  if (!Array.isArray(movies)) {
-    throw new Error("Local movie storage must contain a JSON array.");
+async function writeStoredMovies(movies) {
+  await mkdir(dirname(storageFilePath), { recursive: true });
+
+  try {
+    await writeFile(storageFilePath, JSON.stringify(movies, null, 2), "utf8");
+  } catch (error) {
+    throw new Error(`Could not save movie locally: ${error.message}`);
+  }
+}
+
+async function persistMovie(movieInput) {
+  const movies = await readStoredMovies();
+  const movie = new Movie({ id: randomUUID(), ...movieInput });
+  movies.push(movie);
+  await writeStoredMovies(movies);
+
+  return movie;
+}
+
+async function persistMovieUpdate(id, movieInput) {
+  const movies = await readStoredMovies();
+  const movieIndex = movies.findIndex(
+    (movie) => String(movie.id) === id
+  );
+  if (movieIndex === -1) {
+    return null;
   }
 
+  const updatedMovie = new Movie({
+    id: movies[movieIndex].id,
+    ...movieInput,
+  });
+  movies[movieIndex] = updatedMovie;
+  await writeStoredMovies(movies);
+
+  return updatedMovie;
+}
+
+function queueWrite(operation) {
+  const pendingWrite = writeQueue.then(operation);
+  writeQueue = pendingWrite.then(
+    () => undefined,
+    () => undefined
+  );
+  return pendingWrite;
+}
+
+export function saveMovieLocally(movieInput) {
+  return queueWrite(() => persistMovie(movieInput));
+}
+
+export function updateMovieLocally(id, movieInput) {
+  return queueWrite(() => persistMovieUpdate(id, movieInput));
+}
+
+export async function getMoviesLocally() {
+  const movies = await readStoredMovies();
   return movies.map((movie) => new Movie(movie));
 }

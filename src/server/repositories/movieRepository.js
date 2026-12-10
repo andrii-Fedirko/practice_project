@@ -1,6 +1,10 @@
 import { Movie } from "../models/Movie.js";
 import { supabase } from "../supabaseClient.js";
-import { getMoviesLocally, saveMovieLocally } from "./localMovieStore.js";
+import {
+  getMoviesLocally,
+  saveMovieLocally,
+  updateMovieLocally,
+} from "./localMovieStore.js";
 
 export async function createMovie(movieInput) {
   if (!supabase) {
@@ -34,4 +38,23 @@ export async function getMovies() {
   }
 
   return data.map((movie) => new Movie(movie));
+}
+
+export async function updateMovie(id, movieInput) {
+  if (!supabase) {
+    return updateMovieLocally(id, movieInput);
+  }
+
+  const { data, error } = await supabase
+    .from("movies")
+    .update(movieInput)
+    .eq("id", id)
+    .select("id, title, genre, status, review")
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Could not update movie in Supabase: ${error.message}`);
+  }
+
+  return data ? new Movie(data) : null;
 }

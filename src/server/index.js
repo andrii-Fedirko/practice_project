@@ -1,6 +1,10 @@
 import express from "express";
 import cors from "cors";
-import { createMovie, getMovies } from "./repositories/movieRepository.js";
+import {
+  createMovie,
+  getMovies,
+  updateMovie,
+} from "./repositories/movieRepository.js";
 import { isSupabaseConfigured } from "./supabaseClient.js";
 import { validateMovieInput } from "./validation/movieInput.js";
 
@@ -46,6 +50,31 @@ app.post("/api/movies", async (req, res) => {
     return res.status(201).json(movie);
   } catch (error) {
     console.error("Could not create movie:", error);
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+app.put("/api/movies/:id", async (req, res) => {
+  const validationError = validateMovieInput(req.body);
+  if (validationError) {
+    return res.status(400).json({ error: validationError });
+  }
+
+  const movieInput = {
+    title: req.body.title.trim(),
+    genre: typeof req.body.genre === "string" ? req.body.genre.trim() : "",
+    status: req.body.status,
+    review: typeof req.body.review === "string" ? req.body.review.trim() : "",
+  };
+
+  try {
+    const movie = await updateMovie(req.params.id, movieInput);
+    if (!movie) {
+      return res.status(404).json({ error: "Фільм або серіал не знайдено." });
+    }
+    return res.json(movie);
+  } catch (error) {
+    console.error("Could not update movie:", error);
     return res.status(500).json({ error: error.message });
   }
 });

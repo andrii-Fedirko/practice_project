@@ -63,6 +63,19 @@ async function persistMovieUpdate(id, movieInput) {
   return updatedMovie;
 }
 
+async function persistMovieDelete(id) {
+  const movies = await readStoredMovies();
+  const movieIndex = movies.findIndex((movie) => String(movie.id) === id);
+  if (movieIndex === -1) {
+    return null;
+  }
+
+  const [deletedMovie] = movies.splice(movieIndex, 1);
+  await writeStoredMovies(movies);
+
+  return new Movie(deletedMovie);
+}
+
 function queueWrite(operation) {
   const pendingWrite = writeQueue.then(operation);
   writeQueue = pendingWrite.then(
@@ -78,6 +91,10 @@ export function saveMovieLocally(movieInput) {
 
 export function updateMovieLocally(id, movieInput) {
   return queueWrite(() => persistMovieUpdate(id, movieInput));
+}
+
+export function deleteMovieLocally(id) {
+  return queueWrite(() => persistMovieDelete(id));
 }
 
 export async function getMoviesLocally() {

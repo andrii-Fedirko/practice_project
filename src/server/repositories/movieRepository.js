@@ -4,6 +4,7 @@ import {
   getMoviesLocally,
   saveMovieLocally,
   updateMovieLocally,
+  deleteMovieLocally,
 } from "./localMovieStore.js";
 
 export async function createMovie(movieInput) {
@@ -54,6 +55,25 @@ export async function updateMovie(id, movieInput) {
 
   if (error) {
     throw new Error(`Could not update movie in Supabase: ${error.message}`);
+  }
+
+  return data ? new Movie(data) : null;
+}
+
+export async function deleteMovie(id) {
+  if (!supabase) {
+    return deleteMovieLocally(id);
+  }
+
+  const { data, error } = await supabase
+    .from("movies")
+    .delete()
+    .eq("id", id)
+    .select("id, title, genre, status, review")
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Could not delete movie from Supabase: ${error.message}`);
   }
 
   return data ? new Movie(data) : null;

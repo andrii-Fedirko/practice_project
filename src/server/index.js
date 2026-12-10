@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import {
   createMovie,
+  deleteMovie,
   getMovies,
   updateMovie,
 } from "./repositories/movieRepository.js";
@@ -75,6 +76,19 @@ app.put("/api/movies/:id", async (req, res) => {
     return res.json(movie);
   } catch (error) {
     console.error("Could not update movie:", error);
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete("/api/movies/:id", async (req, res) => {
+  try {
+    const movie = await deleteMovie(req.params.id);
+    if (!movie) {
+      return res.status(404).json({ error: "Фільм або серіал не знайдено." });
+    }
+    return res.json(movie);
+  } catch (error) {
+    console.error("Could not delete movie:", error);
     return res.status(500).json({ error: error.message });
   }
 });

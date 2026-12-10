@@ -11,6 +11,7 @@ out/
 .env
 .env.*
 !.env.example
+src/server/data/movies.json
 
 # Logs & AI assistant logs
 logs/

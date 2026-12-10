@@ -1,121 +1,434 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useMemo, useState } from 'react'
 import './App.css'
+import { sortMoviesByTitle } from './utils/sortMovies.js'
+
+const initialMovie = {
+  title: '',
+  genre: '',
+  status: 'хочу подивитися',
+  review: '',
+}
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [movie, setMovie] = useState(initialMovie)
+  const [movies, setMovies] = useState([])
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isLoadingMovies, setIsLoadingMovies] = useState(true)
+  const [movieListError, setMovieListError] = useState('')
+  const [listRefresh, setListRefresh] = useState(0)
+  const [editingMovie, setEditingMovie] = useState(null)
+  const [editError, setEditError] = useState('')
+  const [isSavingEdit, setIsSavingEdit] = useState(false)
+  const [deleteError, setDeleteError] = useState(null)
+  const [deletingMovieId, setDeletingMovieId] = useState(null)
+
+  useEffect(() => {
+    let isCurrentRequest = true
+
+    async function loadMovies() {
+      try {
+        const response = await fetch('/api/movies')
+        const result = await response.json()
+
+        if (!response.ok) {
+          throw new Error(result.error || 'Не вдалося завантажити записи.')
+        }
+        if (!Array.isArray(result)) {
+          throw new Error('Сервер повернув некоректний список записів.')
+        }
+
+        if (isCurrentRequest) {
+          setMovies(result)
+        }
+      } catch (requestError) {
+        if (isCurrentRequest) {
+          setMovieListError(
+            requestError instanceof Error
+              ? requestError.message
+              : 'Не вдалося завантажити записи.',
+          )
+        }
+      } finally {
+        if (isCurrentRequest) {
+          setIsLoadingMovies(false)
+        }
+      }
+    }
+
+    loadMovies()
+    return () => {
+      isCurrentRequest = false
+    }
+  }, [listRefresh])
+
+  function handleChange(event) {
+    const { name, value } = event.target
+    setMovie((currentMovie) => ({ ...currentMovie, [name]: value }))
+    setError('')
+    setSuccess('')
+  }
+
+  function startEditing(savedMovie) {
+    setEditingMovie({ ...savedMovie })
+    setEditError('')
+  }
+
+  function handleEditChange(event) {
+    const { name, value } = event.target
+    setEditingMovie((currentMovie) => ({
+      ...currentMovie,
+      [name]: value,
+    }))
+    setEditError('')
+  }
+
+  async function handleEditSubmit(event) {
+    event.preventDefault()
+    if (!editingMovie) {
+      return
+    }
+
+    setEditError('')
+    setIsSavingEdit(true)
+
+    try {
+      const response = await fetch(
+        `/api/movies/${encodeURIComponent(editingMovie.id)}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(editingMovie),
+        },
+      )
+      const result = await response.json()
+
+      if (!response.ok) {
+        setEditError(result.error || 'Не вдалося зберегти зміни.')
+        return
+      }
+
+      setMovies((currentMovies) =>
+        currentMovies.map((currentMovie) =>
+          String(currentMovie.id) === String(result.id)
+            ? result
+            : currentMovie,
+        ),
+      )
+      setEditingMovie(null)
+    } catch {
+      setEditError('Не вдалося зв’язатися із сервером. Спробуйте ще раз.')
+    } finally {
+      setIsSavingEdit(false)
+    }
+  }
+
+  async function handleDelete(savedMovie) {
+    if (!window.confirm(`Видалити «${savedMovie.title}» зі списку?`)) {
+      return
+    }
+
+    setDeleteError(null)
+    setDeletingMovieId(savedMovie.id)
+
+    try {
+      const response = await fetch(
+        `/api/movies/${encodeURIComponent(savedMovie.id)}`,
+        { method: 'DELETE' },
+      )
+      const result = await response.json()
+
+      if (!response.ok) {
+        setDeleteError({
+          id: savedMovie.id,
+          message: result.error || 'Не вдалося видалити запис.',
+        })
+        return
+      }
+
+      setMovies((currentMovies) =>
+        currentMovies.filter(
+          (currentMovie) =>
+            String(currentMovie.id) !== String(savedMovie.id),
+        ),
+      )
+      if (String(editingMovie?.id) === String(savedMovie.id)) {
+        setEditingMovie(null)
+        setEditError('')
+      }
+    } catch {
+      setDeleteError({
+        id: savedMovie.id,
+        message: 'Не вдалося зв’язатися із сервером. Запис не видалено.',
+      })
+    } finally {
+      setDeletingMovieId(null)
+    }
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setError('')
+    setSuccess('')
+    setIsSubmitting(true)
+
+    try {
+      const response = await fetch('/api/movies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(movie),
+      })
+      const result = await response.json()
+
+      if (!response.ok) {
+        setError(result.error || 'Не вдалося зберегти запис.')
+        return
+      }
+
+      setMovie(initialMovie)
+      setSuccess(`Запис «${result.title}» успішно додано.`)
+      setIsLoadingMovies(true)
+      setMovieListError('')
+      setListRefresh((currentRefresh) => currentRefresh + 1)
+    } catch {
+      setError('Не вдалося зв’язатися із сервером. Спробуйте ще раз.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const sortedMovies = useMemo(() => sortMoviesByTitle(movies), [movies])
+
+  function retryMovieListLoad() {
+    setIsLoadingMovies(true)
+    setMovieListError('')
+    setListRefresh((currentRefresh) => currentRefresh + 1)
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
+    <main className="app-shell">
+      <header className="page-heading">
+        <p className="eyebrow">WATCHLOG</p>
+        <h1>Додати фільм або серіал</h1>
+        <p>Збережіть назву, жанр, статус перегляду та власний відгук.</p>
+      </header>
+
+      <form className="movie-form" onSubmit={handleSubmit} noValidate>
+        <label className="field">
+          Назва <span aria-hidden="true">*</span>
+          <input
+            type="text"
+            name="title"
+            value={movie.title}
+            onChange={handleChange}
+            aria-required="true"
+            autoComplete="off"
+          />
+        </label>
+
+        <label className="field">
+          Жанр
+          <input
+            type="text"
+            name="genre"
+            value={movie.genre}
+            onChange={handleChange}
+          />
+        </label>
+
+        <label className="field">
+          Статус
+          <select name="status" value={movie.status} onChange={handleChange}>
+            <option value="хочу подивитися">Хочу подивитися</option>
+            <option value="переглянуто">Переглянуто</option>
+          </select>
+        </label>
+
+        <label className="field field-wide">
+          Відгук
+          <textarea
+            name="review"
+            value={movie.review}
+            onChange={handleChange}
+            rows="5"
+          />
+        </label>
+
+        {error && (
+          <p className="form-message form-error" role="alert">
+            {error}
           </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+        )}
+        {success && (
+          <p className="form-message form-success" role="status">
+            {success}
+          </p>
+        )}
+
+        <button className="submit-button" type="submit" disabled={isSubmitting}>
+          {isSubmitting ? 'Зберігаємо…' : 'Додати запис'}
         </button>
-      </section>
+      </form>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      <section className="movie-list-section" aria-labelledby="movie-list-title">
+        <div className="movie-list-heading">
+          <h2 id="movie-list-title">Моя колекція</h2>
+          <span className="movie-count">{sortedMovies.length}</span>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+        {isLoadingMovies && (
+          <p className="list-status" role="status">
+            Завантаження записів…
+          </p>
+        )}
+
+        {movieListError && (
+          <div className="list-error" role="alert">
+            <p>{movieListError}</p>
+            <button
+              className="retry-button"
+              type="button"
+              onClick={retryMovieListLoad}
+            >
+              Спробувати ще раз
+            </button>
+          </div>
+        )}
+
+        {!isLoadingMovies && !movieListError && sortedMovies.length === 0 && (
+          <p className="list-status">
+            Записів поки немає. Додайте перший фільм або серіал вище.
+          </p>
+        )}
+
+        {!movieListError && sortedMovies.length > 0 && (
+          <ul className="movie-list" aria-busy={isLoadingMovies}>
+            {sortedMovies.map((savedMovie) => (
+              <li className="movie-card" key={savedMovie.id}>
+                <div className="movie-card-heading">
+                  <h3>{savedMovie.title}</h3>
+                  <span
+                    className={`movie-status ${
+                      savedMovie.status === 'переглянуто' ? 'is-watched' : ''
+                    }`}
+                  >
+                    {savedMovie.status}
+                  </span>
+                </div>
+                {editingMovie?.id === savedMovie.id ? (
+                  <form
+                    className="movie-edit-form"
+                    onSubmit={handleEditSubmit}
+                    noValidate
+                  >
+                    <label className="field">
+                      Назва
+                      <input
+                        name="title"
+                        value={editingMovie.title}
+                        onChange={handleEditChange}
+                        aria-required="true"
+                      />
+                    </label>
+                    <label className="field">
+                      Жанр
+                      <input
+                        name="genre"
+                        value={editingMovie.genre}
+                        onChange={handleEditChange}
+                      />
+                    </label>
+                    <label className="field">
+                      Статус
+                      <select
+                        name="status"
+                        value={editingMovie.status}
+                        onChange={handleEditChange}
+                      >
+                        <option value="хочу подивитися">Хочу подивитися</option>
+                        <option value="переглянуто">Переглянуто</option>
+                      </select>
+                    </label>
+                    <label className="field">
+                      Відгук
+                      <textarea
+                        name="review"
+                        value={editingMovie.review}
+                        onChange={handleEditChange}
+                        rows="4"
+                      />
+                    </label>
+                    {editError && (
+                      <p className="form-message form-error" role="alert">
+                        {editError}
+                      </p>
+                    )}
+                    <div className="edit-actions">
+                      <button
+                        className="submit-button"
+                        type="submit"
+                        disabled={isSavingEdit || deletingMovieId !== null}
+                      >
+                        {isSavingEdit ? 'Зберігаємо…' : 'Зберегти зміни'}
+                      </button>
+                      <button
+                        className="cancel-button"
+                        type="button"
+                        disabled={isSavingEdit || deletingMovieId !== null}
+                        onClick={() => {
+                          setEditingMovie(null)
+                          setEditError('')
+                        }}
+                      >
+                        Скасувати
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <dl className="movie-details">
+                      <div>
+                        <dt>Жанр</dt>
+                        <dd>{savedMovie.genre || 'Не вказано'}</dd>
+                      </div>
+                      <div>
+                        <dt>Відгук</dt>
+                        <dd>{savedMovie.review || 'Відгук відсутній'}</dd>
+                      </div>
+                    </dl>
+                    <button
+                      className="edit-button"
+                      type="button"
+                      disabled={editingMovie !== null}
+                      onClick={() => startEditing(savedMovie)}
+                    >
+                      Редагувати
+                    </button>
+                  </>
+                )}
+                {deleteError &&
+                  String(deleteError.id) === String(savedMovie.id) && (
+                    <p className="delete-error" role="alert">
+                      {deleteError.message}
+                    </p>
+                  )}
+                <button
+                  className="delete-button"
+                  type="button"
+                  disabled={deletingMovieId !== null}
+                  onClick={() => handleDelete(savedMovie)}
+                >
+                  {String(deletingMovieId) === String(savedMovie.id)
+                    ? 'Видаляємо…'
+                    : 'Видалити'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </main>
   )
 }
 

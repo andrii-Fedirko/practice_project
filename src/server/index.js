@@ -7,7 +7,10 @@ import {
   updateMovie,
 } from "./repositories/movieRepository.js";
 import { isSupabaseConfigured } from "./supabaseClient.js";
-import { validateMovieInput } from "./validation/movieInput.js";
+import {
+  normalizeMovieInput,
+  validateMovieInput,
+} from "./validation/movieInput.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -39,12 +42,7 @@ app.post("/api/movies", async (req, res) => {
     return res.status(400).json({ error: validationError });
   }
 
-  const movieInput = {
-    title: req.body.title.trim(),
-    genre: typeof req.body.genre === "string" ? req.body.genre.trim() : "",
-    status: req.body.status,
-    review: typeof req.body.review === "string" ? req.body.review.trim() : "",
-  };
+  const movieInput = normalizeMovieInput(req.body);
 
   try {
     const movie = await createMovie(movieInput);
@@ -61,12 +59,7 @@ app.put("/api/movies/:id", async (req, res) => {
     return res.status(400).json({ error: validationError });
   }
 
-  const movieInput = {
-    title: req.body.title.trim(),
-    genre: typeof req.body.genre === "string" ? req.body.genre.trim() : "",
-    status: req.body.status,
-    review: typeof req.body.review === "string" ? req.body.review.trim() : "",
-  };
+  const movieInput = normalizeMovieInput(req.body);
 
   try {
     const movie = await updateMovie(req.params.id, movieInput);

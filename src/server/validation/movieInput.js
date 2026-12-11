@@ -18,3 +18,12 @@ export function validateMovieInput(movieInput) {
 
   return null;
 }
+
+export function normalizeMovieInput(movieInput) {
+  return {
+    title: movieInput.title.trim(),
+    genre: typeof movieInput.genre === "string" ? movieInput.genre.trim() : "",
+    status: movieInput.status,
+    review: typeof movieInput.review === "string" ? movieInput.review.trim() : "",
+  };
+}

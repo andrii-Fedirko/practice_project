@@ -12,17 +12,17 @@ export async function createMovie(movieInput) {
     return saveMovieLocally(movieInput);
   }
 
-  const { data, error } = await supabase
+  const { data: movieRecord, error: databaseError } = await supabase
     .from("movies")
     .insert(movieInput)
     .select("id, title, genre, status, review")
     .single();
 
-  if (error) {
-    throw new Error(`Could not save movie to Supabase: ${error.message}`);
+  if (databaseError) {
+    throw new Error(`Could not save movie to Supabase: ${databaseError.message}`);
   }
 
-  return new Movie(data);
+  return new Movie(movieRecord);
 }
 
 export async function getMovies() {
@@ -30,51 +30,51 @@ export async function getMovies() {
     return getMoviesLocally();
   }
 
-  const { data, error } = await supabase
+  const { data: movieRecords, error: databaseError } = await supabase
     .from("movies")
     .select("id, title, genre, status, review");
 
-  if (error) {
-    throw new Error(`Could not load movies from Supabase: ${error.message}`);
+  if (databaseError) {
+    throw new Error(`Could not load movies from Supabase: ${databaseError.message}`);
   }
 
-  return data.map((movie) => new Movie(movie));
+  return movieRecords.map((movieRecord) => new Movie(movieRecord));
 }
 
-export async function updateMovie(id, movieInput) {
+export async function updateMovie(movieId, movieInput) {
   if (!supabase) {
-    return updateMovieLocally(id, movieInput);
+    return updateMovieLocally(movieId, movieInput);
   }
 
-  const { data, error } = await supabase
+  const { data: movieRecord, error: databaseError } = await supabase
     .from("movies")
     .update(movieInput)
-    .eq("id", id)
+    .eq("id", movieId)
     .select("id, title, genre, status, review")
     .maybeSingle();
 
-  if (error) {
-    throw new Error(`Could not update movie in Supabase: ${error.message}`);
+  if (databaseError) {
+    throw new Error(`Could not update movie in Supabase: ${databaseError.message}`);
   }
 
-  return data ? new Movie(data) : null;
+  return movieRecord ? new Movie(movieRecord) : null;
 }
 
-export async function deleteMovie(id) {
+export async function deleteMovie(movieId) {
   if (!supabase) {
-    return deleteMovieLocally(id);
+    return deleteMovieLocally(movieId);
   }
 
-  const { data, error } = await supabase
+  const { data: movieRecord, error: databaseError } = await supabase
     .from("movies")
     .delete()
-    .eq("id", id)
+    .eq("id", movieId)
     .select("id, title, genre, status, review")
     .maybeSingle();
 
-  if (error) {
-    throw new Error(`Could not delete movie from Supabase: ${error.message}`);
+  if (databaseError) {
+    throw new Error(`Could not delete movie from Supabase: ${databaseError.message}`);
   }
 
-  return data ? new Movie(data) : null;
+  return movieRecord ? new Movie(movieRecord) : null;
 }

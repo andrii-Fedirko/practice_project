@@ -11,9 +11,9 @@ const initialMovie = {
 }
 
 function App() {
-  const [movie, setMovie] = useState(initialMovie)
+  const [movieDraft, setMovieDraft] = useState(initialMovie)
   const [movies, setMovies] = useState([])
-  const [error, setError] = useState('')
+  const [formError, setFormError] = useState('')
   const [success, setSuccess] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isLoadingMovies, setIsLoadingMovies] = useState(true)
@@ -31,18 +31,18 @@ function App() {
 
     async function loadMovies() {
       try {
-        const response = await fetch('/api/movies')
-        const result = await response.json()
+        const movieListResponse = await fetch('/api/movies')
+        const movieRecords = await movieListResponse.json()
 
-        if (!response.ok) {
-          throw new Error(result.error || 'Не вдалося завантажити записи.')
+        if (!movieListResponse.ok) {
+          throw new Error(movieRecords.error || 'Не вдалося завантажити записи.')
         }
-        if (!Array.isArray(result)) {
+        if (!Array.isArray(movieRecords)) {
           throw new Error('Сервер повернув некоректний список записів.')
         }
 
         if (isCurrentRequest) {
-          setMovies(result)
+          setMovies(movieRecords)
         }
       } catch (requestError) {
         if (isCurrentRequest) {
@@ -65,10 +65,10 @@ function App() {
     }
   }, [listRefresh])
 
-  function handleChange(event) {
-    const { name, value } = event.target
-    setMovie((currentMovie) => ({ ...currentMovie, [name]: value }))
-    setError('')
+  function handleMovieFieldChange(changeEvent) {
+    const { name, value } = changeEvent.target
+    setMovieDraft((currentMovie) => ({ ...currentMovie, [name]: value }))
+    setFormError('')
     setSuccess('')
   }
 
@@ -77,8 +77,8 @@ function App() {
     setEditError('')
   }
 
-  function handleEditChange(event) {
-    const { name, value } = event.target
+  function handleEditFieldChange(changeEvent) {
+    const { name, value } = changeEvent.target
     setEditingMovie((currentMovie) => ({
       ...currentMovie,
       [name]: value,
@@ -86,8 +86,8 @@ function App() {
     setEditError('')
   }
 
-  async function handleEditSubmit(event) {
-    event.preventDefault()
+  async function handleEditSubmit(submitEvent) {
+    submitEvent.preventDefault()
     if (!editingMovie) {
       return
     }
@@ -96,7 +96,7 @@ function App() {
     setIsSavingEdit(true)
 
     try {
-      const response = await fetch(
+      const updateResponse = await fetch(
         `/api/movies/${encodeURIComponent(editingMovie.id)}`,
         {
           method: 'PUT',
@@ -104,17 +104,17 @@ function App() {
           body: JSON.stringify(editingMovie),
         },
       )
-      const result = await response.json()
+      const updatedMovie = await updateResponse.json()
 
-      if (!response.ok) {
-        setEditError(result.error || 'Не вдалося зберегти зміни.')
+      if (!updateResponse.ok) {
+        setEditError(updatedMovie.error || 'Не вдалося зберегти зміни.')
         return
       }
 
       setMovies((currentMovies) =>
         currentMovies.map((currentMovie) =>
-          String(currentMovie.id) === String(result.id)
-            ? result
+          String(currentMovie.id) === String(updatedMovie.id)
+            ? updatedMovie
             : currentMovie,
         ),
       )
@@ -135,16 +135,16 @@ function App() {
     setDeletingMovieId(savedMovie.id)
 
     try {
-      const response = await fetch(
+      const deleteResponse = await fetch(
         `/api/movies/${encodeURIComponent(savedMovie.id)}`,
         { method: 'DELETE' },
       )
-      const result = await response.json()
+      const deleteResult = await deleteResponse.json()
 
-      if (!response.ok) {
+      if (!deleteResponse.ok) {
         setDeleteError({
           id: savedMovie.id,
-          message: result.error || 'Не вдалося видалити запис.',
+          message: deleteResult.error || 'Не вдалося видалити запис.',
         })
         return
       }
@@ -169,32 +169,32 @@ function App() {
     }
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault()
-    setError('')
+  async function handleSubmit(submitEvent) {
+    submitEvent.preventDefault()
+    setFormError('')
     setSuccess('')
     setIsSubmitting(true)
 
     try {
-      const response = await fetch('/api/movies', {
+      const createResponse = await fetch('/api/movies', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(movie),
+        body: JSON.stringify(movieDraft),
       })
-      const result = await response.json()
+      const createdMovie = await createResponse.json()
 
-      if (!response.ok) {
-        setError(result.error || 'Не вдалося зберегти запис.')
+      if (!createResponse.ok) {
+        setFormError(createdMovie.error || 'Не вдалося зберегти запис.')
         return
       }
 
-      setMovie(initialMovie)
-      setSuccess(`Запис «${result.title}» успішно додано.`)
+      setMovieDraft(initialMovie)
+      setSuccess(`Запис «${createdMovie.title}» успішно додано.`)
       setIsLoadingMovies(true)
       setMovieListError('')
       setListRefresh((currentRefresh) => currentRefresh + 1)
     } catch {
-      setError('Не вдалося зв’язатися із сервером. Спробуйте ще раз.')
+      setFormError('Не вдалося зв’язатися із сервером. Спробуйте ще раз.')
     } finally {
       setIsSubmitting(false)
     }
@@ -225,8 +225,8 @@ function App() {
           <input
             type="text"
             name="title"
-            value={movie.title}
-            onChange={handleChange}
+            value={movieDraft.title}
+            onChange={handleMovieFieldChange}
             aria-required="true"
             autoComplete="off"
           />
@@ -237,14 +237,18 @@ function App() {
           <input
             type="text"
             name="genre"
-            value={movie.genre}
-            onChange={handleChange}
+            value={movieDraft.genre}
+            onChange={handleMovieFieldChange}
           />
         </label>
 
         <label className="field">
           Статус
-          <select name="status" value={movie.status} onChange={handleChange}>
+          <select
+            name="status"
+            value={movieDraft.status}
+            onChange={handleMovieFieldChange}
+          >
             <option value="хочу подивитися">Хочу подивитися</option>
             <option value="переглянуто">Переглянуто</option>
           </select>
@@ -254,15 +258,15 @@ function App() {
           Відгук
           <textarea
             name="review"
-            value={movie.review}
-            onChange={handleChange}
+            value={movieDraft.review}
+            onChange={handleMovieFieldChange}
             rows="5"
           />
         </label>
 
-        {error && (
+        {formError && (
           <p className="form-message form-error" role="alert">
-            {error}
+            {formError}
           </p>
         )}
         {success && (
@@ -286,7 +290,9 @@ function App() {
           Фільтр за статусом
           <select
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
+            onChange={(changeEvent) =>
+              setStatusFilter(changeEvent.target.value)
+            }
           >
             <option value="all">Усі статуси</option>
             <option value="переглянуто">Переглянуто</option>
@@ -346,7 +352,7 @@ function App() {
                       <input
                         name="title"
                         value={editingMovie.title}
-                        onChange={handleEditChange}
+                        onChange={handleEditFieldChange}
                         aria-required="true"
                       />
                     </label>
@@ -355,7 +361,7 @@ function App() {
                       <input
                         name="genre"
                         value={editingMovie.genre}
-                        onChange={handleEditChange}
+                        onChange={handleEditFieldChange}
                       />
                     </label>
                     <label className="field">
@@ -363,7 +369,7 @@ function App() {
                       <select
                         name="status"
                         value={editingMovie.status}
-                        onChange={handleEditChange}
+                        onChange={handleEditFieldChange}
                       >
                         <option value="хочу подивитися">Хочу подивитися</option>
                         <option value="переглянуто">Переглянуто</option>
@@ -374,7 +380,7 @@ function App() {
                       <textarea
                         name="review"
                         value={editingMovie.review}
-                        onChange={handleEditChange}
+                        onChange={handleEditFieldChange}
                         rows="4"
                       />
                     </label>

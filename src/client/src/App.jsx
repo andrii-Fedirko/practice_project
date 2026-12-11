@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import './App.css'
+import { filterMoviesByStatus } from './utils/filterMovies.js'
 import { sortMoviesByTitle } from './utils/sortMovies.js'
 
 const initialMovie = {
@@ -18,6 +19,7 @@ function App() {
   const [isLoadingMovies, setIsLoadingMovies] = useState(true)
   const [movieListError, setMovieListError] = useState('')
   const [listRefresh, setListRefresh] = useState(0)
+  const [statusFilter, setStatusFilter] = useState('all')
   const [editingMovie, setEditingMovie] = useState(null)
   const [editError, setEditError] = useState('')
   const [isSavingEdit, setIsSavingEdit] = useState(false)
@@ -198,7 +200,10 @@ function App() {
     }
   }
 
-  const sortedMovies = useMemo(() => sortMoviesByTitle(movies), [movies])
+  const sortedMovies = useMemo(
+    () => sortMoviesByTitle(filterMoviesByStatus(movies, statusFilter)),
+    [movies, statusFilter],
+  )
 
   function retryMovieListLoad() {
     setIsLoadingMovies(true)
@@ -277,6 +282,18 @@ function App() {
           <span className="movie-count">{sortedMovies.length}</span>
         </div>
 
+        <label className="field movie-filter">
+          Фільтр за статусом
+          <select
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+          >
+            <option value="all">Усі статуси</option>
+            <option value="переглянуто">Переглянуто</option>
+            <option value="хочу подивитися">Хочу подивитися</option>
+          </select>
+        </label>
+
         {isLoadingMovies && (
           <p className="list-status" role="status">
             Завантаження записів…
@@ -298,7 +315,9 @@ function App() {
 
         {!isLoadingMovies && !movieListError && sortedMovies.length === 0 && (
           <p className="list-status">
-            Записів поки немає. Додайте перший фільм або серіал вище.
+            {statusFilter === 'all'
+              ? 'Записів поки немає. Додайте перший фільм або серіал вище.'
+              : 'За вибраним статусом записів немає.'}
           </p>
         )}
 

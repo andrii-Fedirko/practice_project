@@ -12,7 +12,7 @@ import {
   normalizeMovieInput,
   validateMovieInput,
 } from "./validation/movieInput.js";
-import { testAi1Prompt } from "./services/aiService.js";
+import { analyzeReview } from "./services/aiService.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -28,7 +28,7 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Тимчасовий маршрут для перевірки промпту AI-1 на прикладах (Крок 5)
+// Тимчасовий маршрут для перевірки в браузері (видалимо в Кроці 8)
 app.get("/ai/test", async (req, res) => {
   const userText = req.query.text;
 
@@ -39,13 +39,36 @@ app.get("/ai/test", async (req, res) => {
   }
 
   try {
-    const reply = await testAi1Prompt(String(userText));
-    return res.send(reply);
+    const result = await analyzeReview(String(userText));
+    return res.json(result);
   } catch (error) {
-    console.error("AI test error:", error);
+    console.error("AI test error:", error.message);
     return res
       .status(503)
-      .send("AI-функція тимчасово недоступна. Перевірте, чи запущено Ollama.");
+      .json({ error: "AI-функція тимчасово недоступна, спробуйте пізніше." });
+  }
+});
+
+// Основний робочий маршрут AI-1 для аналізу відгуку (Кроки 6-7)
+app.post("/api/ai/analyze-review", async (req, res) => {
+  try {
+    const { reviewText } = req.body;
+    const result = await analyzeReview(reviewText);
+    return res.json(result);
+  } catch (error) {
+    console.error("AI analyze-review error:", error.message);
+
+    const errorMessages = {
+      EMPTY_INPUT: "Введіть текст відгуку для аналізу.",
+      AI_TIMEOUT: "Модель відповідає занадто довго. Спробуйте ще раз.",
+      AI_INVALID_JSON: "AI повернув некоректні дані. Спробуйте ще раз.",
+      AI_UNAVAILABLE: "AI-функція тимчасово недоступна, спробуйте пізніше.",
+    };
+
+    const status = error.message === "EMPTY_INPUT" ? 400 : 503;
+    return res.status(status).json({
+      error: errorMessages[error.message] || errorMessages.AI_UNAVAILABLE,
+    });
   }
 });
 

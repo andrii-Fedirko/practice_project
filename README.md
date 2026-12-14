@@ -8,41 +8,23 @@
 - Редагування запису (зміна статусу, оновлення відгуку)
 - Видалення запису зі списку
 - Фільтрація списку за статусом перегляду
-- Автоматичне визначення оцінки (1–5) та настрою за текстом відгуку за допомогою AI
+- Автоматичне визначення оцінки (1–5) та настрою за текстом відгуку за допомогою AI (AI-1)
 
-## AI features (planned)
-- Визначення оцінки від 1 до 5 та настрою за текстом відгуку (входить у MVP)
-- Відповіді на запитання користувача за збереженими відгуками
-- Підбір фільму з непереглянутих і додавання в план на вечір за запитом «Що подивитися ввечері?»
+## AI features
+- **Реалізовано (AI-1):** визначення оцінки від 1 до 5 та настрою (`positive`, `neutral`, `negative`) за текстом відгуку з можливістю ручного редагування перед збереженням.
+- **Заплановано:**
+  - Відповіді на запитання користувача за збереженими відгуками
+  - Підбір фільму з непереглянутих і додавання в план на вечір за запитом «Що подивитися ввечері?»
 
 ## Technologies
 - Client: React
-- Server: Node.js
-- Database: Supabase
+- Server: Node.js, Express, Zod
+- Database: Supabase (або локальний `movies.json` за замовчуванням)
+- Local AI: Ollama (`qwen3:4b-instruct`)
 
 ## How to run
 
-### Server
-1. Copy `src/server/.env.example` to `src/server/.env` and set `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
-2. In `src/server`, run `npm install` once and then `npm start`.
-
-When Supabase credentials are configured, create a `movies` table with the
-columns `id`, `title`, `genre`, `status`, and `review`; `id` should have a
-database-generated default value. Without credentials, new records are saved
-locally in `src/server/data/movies.json`.
-
-The client form sends new records to `POST /api/movies`. `GET /api/movies`
-returns saved records from the configured storage, and the client displays them
-in Ukrainian alphabetical order. The server trims the title and accepts only
-the statuses `хочу подивитися` and `переглянуто`.
-
-Edit a saved record with `PUT /api/movies/:id`, sending its `title`, `genre`,
-`status`, and `review`. The endpoint returns `404` when the ID is not found and
-`400` when the title or status is invalid.
-
-Delete a record with `DELETE /api/movies/:id`; it returns `200` with the deleted
-record or `404` when the ID is not found. The client asks for confirmation and
-keeps the card visible if the request fails.
-
-### Client
-In `src/client`, run `npm install` once and then `npm run dev`.
+### AI (Ollama)
+1. Встановіть [Ollama](https://ollama.com/) та завантажте модель:
+   ```bash
+   ollama pull qwen3:4b-instruct

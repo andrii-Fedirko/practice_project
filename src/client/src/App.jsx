@@ -8,6 +8,14 @@ const initialMovie = {
   genre: '',
   status: 'хочу подивитися',
   review: '',
+  rating: '',
+  mood: '',
+}
+
+const moodLabels = {
+  positive: 'Позитивний',
+  neutral: 'Нейтральний',
+  negative: 'Негативний',
 }
 
 function App() {
@@ -16,6 +24,9 @@ function App() {
   const [formError, setFormError] = useState('')
   const [success, setSuccess] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isAnalyzingReview, setIsAnalyzingReview] = useState(false)
+  const [aiError, setAiError] = useState('')
+  const [editAiError, setEditAiError] = useState('')
   const [isLoadingMovies, setIsLoadingMovies] = useState(true)
   const [movieListError, setMovieListError] = useState('')
   const [listRefresh, setListRefresh] = useState(0)
@@ -70,11 +81,17 @@ function App() {
     setMovieDraft((currentMovie) => ({ ...currentMovie, [name]: value }))
     setFormError('')
     setSuccess('')
+    setAiError('')
   }
 
   function startEditing(savedMovie) {
-    setEditingMovie({ ...savedMovie })
+    setEditingMovie({
+      ...savedMovie,
+      rating: savedMovie.rating == null ? '' : String(savedMovie.rating),
+      mood: savedMovie.mood || '',
+    })
     setEditError('')
+    setEditAiError('')
   }
 
   function handleEditFieldChange(changeEvent) {
@@ -84,6 +101,62 @@ function App() {
       [name]: value,
     }))
     setEditError('')
+    setEditAiError('')
+  }
+
+  async function handleAnalyzeReview(reviewText, updateMovie, setAnalysisError) {
+    setAnalysisError('')
+    setIsAnalyzingReview(true)
+
+    try {
+      const analysisResponse = await fetch(
+        'http://localhost:5000/api/ai/analyze-review',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reviewText }),
+        },
+      )
+      const analysis = await analysisResponse.json()
+
+      if (!analysisResponse.ok) {
+        throw new Error(
+          analysis?.error || 'Не вдалося проаналізувати відгук.',
+        )
+      }
+      if (
+        !analysis ||
+        typeof analysis !== 'object' ||
+        !Number.isInteger(analysis.rating) ||
+        analysis.rating < 1 ||
+        analysis.rating > 5 ||
+        !['positive', 'neutral', 'negative'].includes(analysis.mood)
+      ) {
+        throw new Error('Сервер повернув некоректний результат аналізу.')
+      }
+
+      updateMovie((currentMovie) => ({
+        ...currentMovie,
+        rating: String(analysis.rating),
+        mood: analysis.mood,
+      }))
+    } catch (requestError) {
+      if (requestError instanceof TypeError) {
+        setAnalysisError(
+          'Не вдалося зв’язатися із сервісом AI. Перевірте, чи запущено сервер.',
+        )
+      } else if (requestError instanceof SyntaxError) {
+        setAnalysisError('Сервер повернув некоректну відповідь. Спробуйте ще раз.')
+      } else {
+        setAnalysisError(
+          requestError instanceof Error
+            ? requestError.message
+            : 'Не вдалося проаналізувати відгук. Спробуйте ще раз.',
+        )
+      }
+    } finally {
+      setIsAnalyzingReview(false)
+    }
   }
 
   async function handleEditSubmit(submitEvent) {
@@ -264,6 +337,56 @@ function App() {
           />
         </label>
 
+        <label className="field">
+          Оцінка
+          <select
+            name="rating"
+            value={movieDraft.rating}
+            onChange={handleMovieFieldChange}
+          >
+            <option value="">Не визначено</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+          </select>
+        </label>
+
+        <label className="field">
+          Настрій
+          <select
+            name="mood"
+            value={movieDraft.mood}
+            onChange={handleMovieFieldChange}
+          >
+            <option value="">Не визначено</option>
+            <option value="positive">Позитивний</option>
+            <option value="neutral">Нейтральний</option>
+            <option value="negative">Негативний</option>
+          </select>
+        </label>
+
+        <div className="ai-actions">
+          <button
+            className="submit-button"
+            type="button"
+            disabled={isAnalyzingReview}
+            onClick={() =>
+              handleAnalyzeReview(movieDraft.review, setMovieDraft, setAiError)
+            }
+          >
+            {isAnalyzingReview
+              ? 'AI аналізує відгук (10–30 с)...'
+              : 'Визначити оцінку та настрій (AI)'}
+          </button>
+          {aiError && (
+            <p className="form-message form-error" role="alert">
+              {aiError}
+            </p>
+          )}
+        </div>
+
         {formError && (
           <p className="form-message form-error" role="alert">
             {formError}
@@ -275,7 +398,11 @@ function App() {
           </p>
         )}
 
-        <button className="submit-button" type="submit" disabled={isSubmitting}>
+        <button
+          className="submit-button"
+          type="submit"
+          disabled={isSubmitting || isAnalyzingReview}
+        >
           {isSubmitting ? 'Зберігаємо…' : 'Додати запис'}
         </button>
       </form>
@@ -384,6 +511,61 @@ function App() {
                         rows="4"
                       />
                     </label>
+                    <label className="field">
+                      Оцінка
+                      <select
+                        name="rating"
+                        value={editingMovie.rating}
+                        onChange={handleEditFieldChange}
+                      >
+                        <option value="">Не визначено</option>
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                        <option value="5">5</option>
+                      </select>
+                    </label>
+                    <label className="field">
+                      Настрій
+                      <select
+                        name="mood"
+                        value={editingMovie.mood}
+                        onChange={handleEditFieldChange}
+                      >
+                        <option value="">Не визначено</option>
+                        <option value="positive">Позитивний</option>
+                        <option value="neutral">Нейтральний</option>
+                        <option value="negative">Негативний</option>
+                      </select>
+                    </label>
+                    <div className="ai-actions">
+                      <button
+                        className="submit-button"
+                        type="button"
+                        disabled={
+                          isAnalyzingReview ||
+                          isSavingEdit ||
+                          deletingMovieId !== null
+                        }
+                        onClick={() =>
+                          handleAnalyzeReview(
+                            editingMovie.review,
+                            setEditingMovie,
+                            setEditAiError,
+                          )
+                        }
+                      >
+                        {isAnalyzingReview
+                          ? 'AI аналізує відгук (10–30 с)...'
+                          : 'Визначити оцінку та настрій (AI)'}
+                      </button>
+                      {editAiError && (
+                        <p className="form-message form-error" role="alert">
+                          {editAiError}
+                        </p>
+                      )}
+                    </div>
                     {editError && (
                       <p className="form-message form-error" role="alert">
                         {editError}
@@ -393,14 +575,22 @@ function App() {
                       <button
                         className="submit-button"
                         type="submit"
-                        disabled={isSavingEdit || deletingMovieId !== null}
+                        disabled={
+                          isSavingEdit ||
+                          isAnalyzingReview ||
+                          deletingMovieId !== null
+                        }
                       >
                         {isSavingEdit ? 'Зберігаємо…' : 'Зберегти зміни'}
                       </button>
                       <button
                         className="cancel-button"
                         type="button"
-                        disabled={isSavingEdit || deletingMovieId !== null}
+                        disabled={
+                          isSavingEdit ||
+                          isAnalyzingReview ||
+                          deletingMovieId !== null
+                        }
                         onClick={() => {
                           setEditingMovie(null)
                           setEditError('')
@@ -420,6 +610,20 @@ function App() {
                       <div>
                         <dt>Відгук</dt>
                         <dd>{savedMovie.review || 'Відгук відсутній'}</dd>
+                      </div>
+                      <div>
+                        <dt>Оцінка</dt>
+                        <dd>
+                          {savedMovie.rating
+                            ? `${savedMovie.rating}/5`
+                            : 'Не визначено'}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Настрій</dt>
+                        <dd>
+                          {moodLabels[savedMovie.mood] || 'Не визначено'}
+                        </dd>
                       </div>
                     </dl>
                     <button

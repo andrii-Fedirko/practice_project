@@ -75,6 +75,13 @@
   grid-column: 1 / -1;
 }
 
+.ai-actions {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  grid-column: 1 / -1;
+}
+
 .form-message {
   margin: 0;
   font-size: 0.95rem;
@@ -323,6 +330,7 @@
 
   .field-wide,
   .form-message,
+  .ai-actions,
   .submit-button {
     grid-column: auto;
   }

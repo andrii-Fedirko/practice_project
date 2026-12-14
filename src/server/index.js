@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import {
@@ -11,6 +12,7 @@ import {
   normalizeMovieInput,
   validateMovieInput,
 } from "./validation/movieInput.js";
+import { analyzeReview } from "./services/aiService.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -24,6 +26,29 @@ app.get("/api/health", (req, res) => {
     project: "WatchLog",
     databaseConfigured: isSupabaseConfigured,
   });
+});
+
+// Основний робочий маршрут AI-1 для аналізу відгуку (Кроки 6-7)
+app.post("/api/ai/analyze-review", async (req, res) => {
+  try {
+    const { reviewText } = req.body;
+    const result = await analyzeReview(reviewText);
+    return res.json(result);
+  } catch (error) {
+    console.error("AI analyze-review error:", error.message);
+
+    const errorMessages = {
+      EMPTY_INPUT: "Введіть текст відгуку для аналізу.",
+      AI_TIMEOUT: "Модель відповідає занадто довго. Спробуйте ще раз.",
+      AI_INVALID_JSON: "AI повернув некоректні дані. Спробуйте ще раз.",
+      AI_UNAVAILABLE: "AI-функція тимчасово недоступна, спробуйте пізніше.",
+    };
+
+    const status = error.message === "EMPTY_INPUT" ? 400 : 503;
+    return res.status(status).json({
+      error: errorMessages[error.message] || errorMessages.AI_UNAVAILABLE,
+    });
+  }
 });
 
 app.get("/api/movies", async (req, res) => {

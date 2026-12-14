@@ -12,7 +12,7 @@ import {
   normalizeMovieInput,
   validateMovieInput,
 } from "./validation/movieInput.js";
-import { askAi } from "./services/aiService.js";
+import { testAi1Prompt } from "./services/aiService.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -28,13 +28,18 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Тимчасовий маршрут для перевірки першого виклику LLM (Крок 4)
+// Тимчасовий маршрут для перевірки промпту AI-1 на прикладах (Крок 5)
 app.get("/ai/test", async (req, res) => {
+  const userText = req.query.text;
+
+  if (!userText) {
+    return res
+      .status(400)
+      .send("Додайте параметр ?text=... в адресний рядок браузера.");
+  }
+
   try {
-    const reply = await askAi(
-      "You are a helpful assistant.",
-      "Say hello in Ukrainian in one short sentence."
-    );
+    const reply = await testAi1Prompt(String(userText));
     return res.send(reply);
   } catch (error) {
     console.error("AI test error:", error);

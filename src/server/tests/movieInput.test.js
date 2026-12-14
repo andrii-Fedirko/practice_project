@@ -32,12 +32,16 @@ test("normalizes the same movie fields for create and update", () => {
       genre: "  Science fiction ",
       status: "переглянуто",
       review: "  Great film.  ",
+      rating: "5",
+      mood: "positive",
     }),
     {
       title: "Arrival",
       genre: "Science fiction",
       status: "переглянуто",
       review: "Great film.",
+      rating: 5,
+      mood: "positive",
     },
   );
   assert.deepEqual(
@@ -47,6 +51,36 @@ test("normalizes the same movie fields for create and update", () => {
       genre: "",
       status: "хочу подивитися",
       review: "",
+      rating: null,
+      mood: null,
     },
+  );
+});
+
+test("validates and normalizes optional rating and mood", () => {
+  assert.equal(
+    validateMovieInput({
+      title: "Arrival",
+      status: "переглянуто",
+      rating: 3,
+      mood: "neutral",
+    }),
+    null,
+  );
+  assert.match(
+    validateMovieInput({
+      title: "Arrival",
+      status: "переглянуто",
+      rating: 6,
+    }),
+    /rating/,
+  );
+  assert.match(
+    validateMovieInput({
+      title: "Arrival",
+      status: "переглянуто",
+      mood: "mixed",
+    }),
+    /mood/,
   );
 });

@@ -15,7 +15,7 @@ export async function createMovie(movieInput) {
   const { data: movieRecord, error: databaseError } = await supabase
     .from("movies")
     .insert(movieInput)
-    .select("id, title, genre, status, review")
+    .select("id, title, genre, status, review, rating, mood")
     .single();
 
   if (databaseError) {
@@ -32,7 +32,7 @@ export async function getMovies() {
 
   const { data: movieRecords, error: databaseError } = await supabase
     .from("movies")
-    .select("id, title, genre, status, review");
+    .select("id, title, genre, status, review, rating, mood");
 
   if (databaseError) {
     throw new Error(`Could not load movies from Supabase: ${databaseError.message}`);
@@ -50,7 +50,7 @@ export async function updateMovie(movieId, movieInput) {
     .from("movies")
     .update(movieInput)
     .eq("id", movieId)
-    .select("id, title, genre, status, review")
+    .select("id, title, genre, status, review, rating, mood")
     .maybeSingle();
 
   if (databaseError) {
@@ -69,7 +69,7 @@ export async function deleteMovie(movieId) {
     .from("movies")
     .delete()
     .eq("id", movieId)
-    .select("id, title, genre, status, review")
+    .select("id, title, genre, status, review, rating, mood")
     .maybeSingle();
 
   if (databaseError) {

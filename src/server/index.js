@@ -28,27 +28,6 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Тимчасовий маршрут для перевірки в браузері (видалимо в Кроці 8)
-app.get("/ai/test", async (req, res) => {
-  const userText = req.query.text;
-
-  if (!userText) {
-    return res
-      .status(400)
-      .send("Додайте параметр ?text=... в адресний рядок браузера.");
-  }
-
-  try {
-    const result = await analyzeReview(String(userText));
-    return res.json(result);
-  } catch (error) {
-    console.error("AI test error:", error.message);
-    return res
-      .status(503)
-      .json({ error: "AI-функція тимчасово недоступна, спробуйте пізніше." });
-  }
-});
-
 // Основний робочий маршрут AI-1 для аналізу відгуку (Кроки 6-7)
 app.post("/api/ai/analyze-review", async (req, res) => {
   try {

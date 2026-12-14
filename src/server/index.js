@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import {
@@ -11,6 +12,7 @@ import {
   normalizeMovieInput,
   validateMovieInput,
 } from "./validation/movieInput.js";
+import { askAi } from "./services/aiService.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -24,6 +26,22 @@ app.get("/api/health", (req, res) => {
     project: "WatchLog",
     databaseConfigured: isSupabaseConfigured,
   });
+});
+
+// Тимчасовий маршрут для перевірки першого виклику LLM (Крок 4)
+app.get("/ai/test", async (req, res) => {
+  try {
+    const reply = await askAi(
+      "You are a helpful assistant.",
+      "Say hello in Ukrainian in one short sentence."
+    );
+    return res.send(reply);
+  } catch (error) {
+    console.error("AI test error:", error);
+    return res
+      .status(503)
+      .send("AI-функція тимчасово недоступна. Перевірте, чи запущено Ollama.");
+  }
 });
 
 app.get("/api/movies", async (req, res) => {

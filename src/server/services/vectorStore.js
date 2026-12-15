@@ -42,3 +42,27 @@ export async function deleteEmbedding(recordId) {
     [String(recordId)]
   );
 }
+
+export async function searchSimilar(questionVector, k = 3) {
+  if (!Number.isInteger(k) || k < 1) {
+    throw new Error("Search result limit must be a positive integer.");
+  }
+
+  const { rows } = await getPool().query(
+    `SELECT record_id, content, embedding <=> $1 AS distance
+     FROM record_embeddings
+     ORDER BY embedding <=> $1
+     LIMIT $2`,
+    [pgvector.toSql(questionVector), k]
+  );
+
+  return rows.map((row) => {
+    const distance = Number(row.distance);
+    return {
+      record_id: row.record_id,
+      content: row.content,
+      distance,
+      similarity: 1 - distance,
+    };
+  });
+}

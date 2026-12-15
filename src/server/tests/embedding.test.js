@@ -1,13 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { demoMovies } from "../data/demoMovies.js";
-import { validateEmbeddingVector } from "../services/embeddingService.js";
+import {
+  expandSearchQuestion,
+  validateEmbeddingVector,
+} from "../services/embeddingService.js";
 import { buildMovieFragment } from "../services/vectorStore.js";
 
 test("validates 768 finite embedding dimensions", () => {
   assert.equal(validateEmbeddingVector(Array(768).fill(0)).length, 768);
   assert.throws(() => validateEmbeddingVector(Array(767).fill(0)), /768/);
   assert.throws(() => validateEmbeddingVector([NaN, ...Array(767).fill(0)]), /finite/);
+});
+
+test("expands Ukrainian search questions with matching English concepts", () => {
+  assert.equal(
+    expandSearchQuestion("Смішні фільми з гарним відгуком"),
+    "Смішні фільми з гарним відгуком\nRelated concepts: comedy, funny, humorous, positive review, liked, loved, enjoyed"
+  );
+  assert.equal(expandSearchQuestion("What is in my list?"), "What is in my list?");
 });
 
 test("builds a movie fragment from the Variant 19 fields", () => {

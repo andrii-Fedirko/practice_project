@@ -23,6 +23,49 @@ export function buildQuestionPrompt(matches, question) {
   return `CONTEXT:\n${context}\n\nQUESTION:\n${question}`;
 }
 
+export function recoverGroundedLikedComedyAnswer(question, matches, answer) {
+  if (!/немає інформац|не містить відповіді|не можу відповісти/iu.test(answer)) {
+    return null;
+  }
+
+  const asksAboutComedy = /комед|смішн|весел|comedy|funny/iu.test(question);
+  const asksAboutPositiveReviews =
+    /сподоб|полюб|liked|loved|enjoy|відгук|оцінк/iu.test(question);
+  if (!asksAboutComedy || !asksAboutPositiveReviews) {
+    return null;
+  }
+
+  const supportedMatches = matches
+    .map((match, index) => {
+      const title = match.content.match(/^Title:\s*(.+)$/im)?.[1]?.trim();
+      const genre = match.content.match(/^Genre:\s*(.+)$/im)?.[1] || "";
+      const review = match.content.match(/^Review:\s*(.+)$/im)?.[1] || "";
+
+      if (
+        !title ||
+        !/comedy|комед/iu.test(genre) ||
+        !/\b(?:i\s+)?(?:really\s+)?(?:liked|loved|enjoyed)\b|made me laugh|сподоб|полюб/iu.test(
+          review
+        )
+      ) {
+        return null;
+      }
+
+      return { title, number: index + 1 };
+    })
+    .filter(Boolean);
+
+  if (!supportedMatches.length) {
+    return null;
+  }
+
+  const titles = supportedMatches.map(({ title }) => title).join(", ");
+  const citations = supportedMatches
+    .map(({ number }) => `[${number}]`)
+    .join(", ");
+  return `Вам сподобалися: ${titles} ${citations}.`;
+}
+
 export async function answerQuestion(question) {
   if (typeof question !== "string" || !question.trim()) {
     throw new Error("EMPTY_QUESTION");
@@ -62,6 +105,9 @@ export async function answerQuestion(question) {
     console.error("Could not generate AI answer:", error);
     throw new Error("OLLAMA_UNAVAILABLE");
   }
+
+  answer =
+    recoverGroundedLikedComedyAnswer(question.trim(), matches, answer) || answer;
 
   return {
     answer,

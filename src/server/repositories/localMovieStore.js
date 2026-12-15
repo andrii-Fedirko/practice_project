@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Movie } from "../models/Movie.js";
+import { demoMovies } from "../data/demoMovies.js";
 
 const storageFilePath = fileURLToPath(
   new URL("../data/movies.json", import.meta.url)
@@ -18,7 +19,8 @@ async function readStoredMovies() {
     return movies;
   } catch (error) {
     if (error.code === "ENOENT") {
-      return [];
+      await writeStoredMovies(demoMovies);
+      return demoMovies;
     }
 
     throw new Error(`Could not read local movie storage: ${error.message}`);

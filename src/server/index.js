@@ -13,6 +13,11 @@ import {
   validateMovieInput,
 } from "./validation/movieInput.js";
 import { analyzeReview } from "./services/aiService.js";
+import {
+  saveMovieEmbedding,
+  saveMovieEmbeddingSafely,
+  deleteMovieEmbeddingSafely,
+} from "./services/movieIndexingService.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -51,6 +56,20 @@ app.post("/api/ai/analyze-review", async (req, res) => {
   }
 });
 
+app.post("/api/ai/reindex", async (req, res) => {
+  try {
+    const movies = await getMovies();
+    for (const movie of movies) {
+      await saveMovieEmbedding(movie);
+    }
+
+    return res.json({ indexed: movies.length });
+  } catch (error) {
+    console.error("Could not reindex movies:", error);
+    return res.status(503).json({ error: error.message });
+  }
+});
+
 app.get("/api/movies", async (req, res) => {
   try {
     const movies = await getMovies();
@@ -71,6 +90,7 @@ app.post("/api/movies", async (req, res) => {
 
   try {
     const movie = await createMovie(movieInput);
+    await saveMovieEmbeddingSafely(movie);
     return res.status(201).json(movie);
   } catch (error) {
     console.error("Could not create movie:", error);
@@ -91,6 +111,7 @@ app.put("/api/movies/:id", async (req, res) => {
     if (!movie) {
       return res.status(404).json({ error: "Фільм або серіал не знайдено." });
     }
+    await saveMovieEmbeddingSafely(movie);
     return res.json(movie);
   } catch (error) {
     console.error("Could not update movie:", error);
@@ -104,6 +125,7 @@ app.delete("/api/movies/:id", async (req, res) => {
     if (!movie) {
       return res.status(404).json({ error: "Фільм або серіал не знайдено." });
     }
+    await deleteMovieEmbeddingSafely(movie.id);
     return res.json(movie);
   } catch (error) {
     console.error("Could not delete movie:", error);

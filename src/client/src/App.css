@@ -318,6 +318,92 @@
   outline-offset: 3px;
 }
 
+.ai-qa-section {
+  margin-top: 48px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.ai-qa-section h2,
+.ai-qa-section h3 {
+  margin-top: 0;
+  color: var(--text-h);
+}
+
+.ai-qa-description {
+  color: var(--text-secondary);
+}
+
+.ai-qa-form {
+  display: grid;
+  gap: 16px;
+}
+
+.ai-qa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.ai-qa-message,
+.ai-qa-loading {
+  margin-top: 16px;
+}
+
+.ai-qa-result {
+  display: grid;
+  gap: 24px;
+  margin-top: 28px;
+}
+
+.ai-qa-result h3 {
+  margin-bottom: 10px;
+  font-size: 1.1rem;
+}
+
+.ai-answer {
+  margin: 0;
+  color: var(--text-h);
+  white-space: pre-wrap;
+}
+
+.ai-source-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 24px;
+}
+
+.ai-source {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.ai-source-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-h);
+}
+
+.ai-source-heading span {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.ai-source p {
+  margin: 10px 0 0;
+  color: var(--text-h);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 560px) {
   .app-shell {
     padding: 40px 0;
@@ -337,6 +423,10 @@
 
   .movie-card {
     padding: 18px;
+  }
+
+  .ai-qa-section {
+    padding: 20px;
   }
 
   .movie-card-heading {

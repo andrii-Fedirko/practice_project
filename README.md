@@ -12,19 +12,70 @@
 
 ## AI features
 - **Реалізовано (AI-1):** визначення оцінки від 1 до 5 та настрою (`positive`, `neutral`, `negative`) за текстом відгуку з можливістю ручного редагування перед збереженням.
+- **Реалізовано (AI-2):** векторні embeddings для фільмів і серіалів, автоматичне оновлення індексу під час CRUD та `POST /api/ai/reindex` для повної переіндексації.
+- **Реалізовано (AI-2):** відповіді на запитання за збереженими фільмами й відгуками через локальний RAG (`POST /api/ai/ask`).
 - **Заплановано:**
-  - Відповіді на запитання користувача за збереженими відгуками
   - Підбір фільму з непереглянутих і додавання в план на вечір за запитом «Що подивитися ввечері?»
 
 ## Technologies
 - Client: React
 - Server: Node.js, Express, Zod
 - Database: Supabase (або локальний `movies.json` за замовчуванням)
-- Local AI: Ollama (`qwen3:4b-instruct`)
+- Local AI: Ollama (`qwen3:4b-instruct`, `embeddinggemma`)
+
+## Embedding index
+Start PostgreSQL with pgvector:
+
+```powershell
+docker run --name ragdb `
+  -e POSTGRES_USER=raguser `
+  -e POSTGRES_PASSWORD=replace-with-a-local-password `
+  -e POSTGRES_DB=ragdb `
+  -p 5433:5432 `
+  -d pgvector/pgvector:pg16
+
+docker exec -it ragdb psql -U raguser -d ragdb -c "CREATE EXTENSION IF NOT EXISTS vector;"
+docker exec -it ragdb psql -U raguser -d ragdb -c "CREATE TABLE IF NOT EXISTS record_embeddings (record_id text PRIMARY KEY, content text NOT NULL, embedding vector(768) NOT NULL);"
+```
+
+Download both local Ollama models:
+
+```powershell
+ollama pull embeddinggemma
+ollama pull qwen3:4b-instruct
+```
+
+Set `OLLAMA_ENDPOINT`, `OLLAMA_EMBEDDING_MODEL`, `OLLAMA_CHAT_MODEL`, and `RAG_DATABASE_URL` in the server process environment or `src/server/.env`. Replace the sample database password with your local value. The embedding model must return 768 dimensions. A new local WatchLog store is initialized with 12 diverse demo records, including positively reviewed comedies.
+
+### Ask about your records
+Send a question as JSON to `POST /api/ai/ask`:
+```json
+{ "question": "Які комедії мені сподобалися?" }
+```
+The response contains an `answer` and numbered `sources` from the matched records.
+
+The React app includes the same Q&A flow and an optional index-rebuild button.
 
 ## How to run
 
 ### AI (Ollama)
 1. Встановіть [Ollama](https://ollama.com/) та завантажте модель:
-   ```bash
+   ```powershell
    ollama pull qwen3:4b-instruct
+   ollama pull embeddinggemma
+   ```
+
+### Backend and client
+From the project root, run the backend and client in separate terminals:
+
+```powershell
+Set-Location .\src\server
+npm install
+npm run dev
+```
+
+```powershell
+Set-Location .\src\client
+npm install
+npm run dev
+```

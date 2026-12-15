@@ -13,8 +13,8 @@
 ## AI features
 - **Реалізовано (AI-1):** визначення оцінки від 1 до 5 та настрою (`positive`, `neutral`, `negative`) за текстом відгуку з можливістю ручного редагування перед збереженням.
 - **Реалізовано (AI-2):** векторні embeddings для фільмів і серіалів, автоматичне оновлення індексу під час CRUD та `POST /api/ai/reindex` для повної переіндексації.
+- **Реалізовано (AI-2):** відповіді на запитання за збереженими фільмами й відгуками через локальний RAG (`POST /api/ai/ask`).
 - **Заплановано:**
-  - Відповіді на запитання користувача за збереженими відгуками
   - Підбір фільму з непереглянутих і додавання в план на вечір за запитом «Що подивитися ввечері?»
 
 ## Technologies
@@ -25,6 +25,13 @@
 
 ## Embedding index
 Set `OLLAMA_ENDPOINT`, `OLLAMA_EMBEDDING_MODEL`, and `RAG_DATABASE_URL` in the server process environment (or `src/server/.env`). The embedding model must return 768 dimensions. The PostgreSQL database must provide the `record_embeddings` table with a `vector(768)` column. A new local store is initialized with 12 diverse demo records, including positively reviewed comedies.
+
+### Ask about your records
+Send a question as JSON to `POST /api/ai/ask`:
+```json
+{ "question": "Які комедії мені сподобалися?" }
+```
+The response contains an `answer` and numbered `sources` from the matched records.
 
 ## How to run
 

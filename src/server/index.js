@@ -18,6 +18,7 @@ import {
   saveMovieEmbeddingSafely,
   deleteMovieEmbeddingSafely,
 } from "./services/movieIndexingService.js";
+import { answerQuestion } from "./services/ragService.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -67,6 +68,26 @@ app.post("/api/ai/reindex", async (req, res) => {
   } catch (error) {
     console.error("Could not reindex movies:", error);
     return res.status(503).json({ error: error.message });
+  }
+});
+
+app.post("/api/ai/ask", async (req, res) => {
+  try {
+    const result = await answerQuestion(req.body?.question);
+    return res.json(result);
+  } catch (error) {
+    const errorMessages = {
+      EMPTY_QUESTION: "Введіть запитання про ваші фільми або серіали.",
+      DATABASE_UNAVAILABLE:
+        "Не вдалося знайти записи. Перевірте підключення до сховища та спробуйте ще раз.",
+      OLLAMA_UNAVAILABLE:
+        "AI-модель зараз недоступна. Перевірте, чи запущена Ollama, і спробуйте ще раз.",
+    };
+    const status = error.message === "EMPTY_QUESTION" ? 400 : 503;
+
+    return res.status(status).json({
+      error: errorMessages[error.message] || errorMessages.OLLAMA_UNAVAILABLE,
+    });
   }
 });
 

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import './App.css'
+import AiQuestionPanel from './components/AiQuestionPanel.jsx'
 import { filterMoviesByStatus } from './utils/filterMovies.js'
 import { sortMoviesByTitle } from './utils/sortMovies.js'
 
@@ -657,6 +658,8 @@ function App() {
           </ul>
         )}
       </section>
+
+      <AiQuestionPanel />
     </main>
   )
 }

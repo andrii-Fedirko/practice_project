@@ -21,10 +21,31 @@
 - Client: React
 - Server: Node.js, Express, Zod
 - Database: Supabase (або локальний `movies.json` за замовчуванням)
-- Local AI: Ollama (`qwen3:4b-instruct`)
+- Local AI: Ollama (`qwen3:4b-instruct`, `embeddinggemma`)
 
 ## Embedding index
-Set `OLLAMA_ENDPOINT`, `OLLAMA_EMBEDDING_MODEL`, and `RAG_DATABASE_URL` in the server process environment (or `src/server/.env`). The embedding model must return 768 dimensions. The PostgreSQL database must provide the `record_embeddings` table with a `vector(768)` column. A new local store is initialized with 12 diverse demo records, including positively reviewed comedies.
+Start PostgreSQL with pgvector:
+
+```powershell
+docker run --name ragdb `
+  -e POSTGRES_USER=raguser `
+  -e POSTGRES_PASSWORD=replace-with-a-local-password `
+  -e POSTGRES_DB=ragdb `
+  -p 5433:5432 `
+  -d pgvector/pgvector:pg16
+
+docker exec -it ragdb psql -U raguser -d ragdb -c "CREATE EXTENSION IF NOT EXISTS vector;"
+docker exec -it ragdb psql -U raguser -d ragdb -c "CREATE TABLE IF NOT EXISTS record_embeddings (record_id text PRIMARY KEY, content text NOT NULL, embedding vector(768) NOT NULL);"
+```
+
+Download both local Ollama models:
+
+```powershell
+ollama pull embeddinggemma
+ollama pull qwen3:4b-instruct
+```
+
+Set `OLLAMA_ENDPOINT`, `OLLAMA_EMBEDDING_MODEL`, `OLLAMA_CHAT_MODEL`, and `RAG_DATABASE_URL` in the server process environment or `src/server/.env`. Replace the sample database password with your local value. The embedding model must return 768 dimensions. A new local WatchLog store is initialized with 12 diverse demo records, including positively reviewed comedies.
 
 ### Ask about your records
 Send a question as JSON to `POST /api/ai/ask`:
@@ -33,9 +54,28 @@ Send a question as JSON to `POST /api/ai/ask`:
 ```
 The response contains an `answer` and numbered `sources` from the matched records.
 
+The React app includes the same Q&A flow and an optional index-rebuild button.
+
 ## How to run
 
 ### AI (Ollama)
 1. Встановіть [Ollama](https://ollama.com/) та завантажте модель:
-   ```bash
+   ```powershell
    ollama pull qwen3:4b-instruct
+   ollama pull embeddinggemma
+   ```
+
+### Backend and client
+From the project root, run the backend and client in separate terminals:
+
+```powershell
+Set-Location .\src\server
+npm install
+npm run dev
+```
+
+```powershell
+Set-Location .\src\client
+npm install
+npm run dev
+```

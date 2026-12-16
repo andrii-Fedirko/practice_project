@@ -1,4 +1,4 @@
-const validStatuses = ["хочу подивитися", "переглянуто"];
+export const validStatuses = ["хочу подивитися", "переглянуто"];
 const validMoods = ["positive", "neutral", "negative"];
 
 export function validateMovieInput(movieInput) {

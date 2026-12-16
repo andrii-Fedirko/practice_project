@@ -56,8 +56,9 @@ async function persistMovieUpdate(id, movieInput) {
   }
 
   const updatedMovie = new Movie({
-    id: movies[movieIndex].id,
+    ...movies[movieIndex],
     ...movieInput,
+    id: movies[movieIndex].id,
   });
   movies[movieIndex] = updatedMovie;
   await writeStoredMovies(movies);

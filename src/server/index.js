@@ -19,6 +19,7 @@ import {
   deleteMovieEmbeddingSafely,
 } from "./services/movieIndexingService.js";
 import { answerQuestion } from "./services/ragService.js";
+import { runAiAgent } from "./services/aiAgentService.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -87,6 +88,24 @@ app.post("/api/ai/ask", async (req, res) => {
 
     return res.status(status).json({
       error: errorMessages[error.message] || errorMessages.OLLAMA_UNAVAILABLE,
+    });
+  }
+});
+
+app.post("/api/ai/agent", async (req, res) => {
+  try {
+    const result = await runAiAgent(req.body?.message);
+    return res.json(result);
+  } catch (error) {
+    const errorMessages = {
+      AI_EMPTY_INPUT: "Введіть запит для AI-агента.",
+      AI_TIMEOUT: "AI-агент відповідає занадто довго. Спробуйте ще раз.",
+      AI_UNAVAILABLE: "AI-агент тимчасово недоступний. Спробуйте пізніше.",
+    };
+    const status = error.message === "AI_EMPTY_INPUT" ? 400 : 503;
+    console.error("AI agent error:", error.message);
+    return res.status(status).json({
+      error: errorMessages[error.message] || errorMessages.AI_UNAVAILABLE,
     });
   }
 });

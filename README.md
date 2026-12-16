@@ -14,8 +14,9 @@
 - **Реалізовано (AI-1):** визначення оцінки від 1 до 5 та настрою (`positive`, `neutral`, `negative`) за текстом відгуку з можливістю ручного редагування перед збереженням.
 - **Реалізовано (AI-2):** векторні embeddings для фільмів і серіалів, автоматичне оновлення індексу під час CRUD та `POST /api/ai/reindex` для повної переіндексації.
 - **Реалізовано (AI-2):** відповіді на запитання за збереженими фільмами й відгуками через локальний RAG (`POST /api/ai/ask`).
+- **Реалізовано (AI-3):** агент підбирає записи з колекції та змінює статус за запитом (`POST /api/ai/agent`); дії агента показуються в інтерфейсі. Агент може читати записи й оновлювати статус, але не має інструмента видалення.
 - **Заплановано:**
-  - Підбір фільму з непереглянутих і додавання в план на вечір за запитом «Що подивитися ввечері?»
+  - Автоматична рекомендація на вечір без окремого запиту (AI-3 уже підбирає записи на прохання користувача).
 
 ## Technologies
 - Client: React
@@ -55,6 +56,13 @@ Send a question as JSON to `POST /api/ai/ask`:
 The response contains an `answer` and numbered `sources` from the matched records.
 
 The React app includes the same Q&A flow and an optional index-rebuild button.
+
+### AI-3 agent
+Send a natural-language request to `POST /api/ai/agent`:
+```json
+{ "message": "Що подивитися ввечері? Познач вибраний фільм «У планах»." }
+```
+The response contains the agent's `answer` and an `actions` list with each tool call, its arguments, and result. The agent uses `get_today` for the current date, `list_movies` to read and filter the collection, and `update_status` to update an existing entry's status. It reads the collection before updating, uses only the app's supported statuses, and has no delete tool. Its tool-calling loop is limited to five iterations.
 
 ## How to run
 

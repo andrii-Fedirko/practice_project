@@ -155,6 +155,72 @@ test("returns the current date through get_today", async () => {
   assert.equal(result.actions[0].result, "2026-12-16");
 });
 
+test("re-prompts the model to call a required tool before answering", async () => {
+  const responses = [
+    { message: { role: "assistant", content: "Сьогодні є записи." } },
+    toolResponse("get_today", {}),
+    { message: { role: "assistant", content: "Сьогодні 2026-12-16." } },
+  ];
+  const service = createAiAgentService({
+    chat: async () => responses.shift(),
+    clock: () => new Date(2026, 11, 16),
+  });
+
+  const result = await service.runAiAgent("Що відбувається сьогодні?");
+
+  assert.equal(result.actions[0].tool, "get_today");
+  assert.equal(result.actions[0].result, "2026-12-16");
+  assert.equal(result.answer, "Сьогодні 2026-12-16.");
+});
+
+test("does not claim a status change when the model never calls update_status", async () => {
+  const service = createAiAgentService({
+    chat: async () => ({
+      message: { role: "assistant", content: "Статус успішно змінено." },
+    }),
+  });
+
+  const result = await service.runAiAgent(
+    "Познач запис ID movie-1 як переглянуто."
+  );
+
+  assert.match(result.answer, /не було виконано/u);
+  assert.deepEqual(result.actions, []);
+});
+
+test("re-prompts for an omitted update_status call within the iteration limit", async () => {
+  const responses = [
+    { message: { role: "assistant", content: "Не знайдено." } },
+    toolResponse("list_movies", {}),
+    { message: { role: "assistant", content: "Запису немає." } },
+    toolResponse("update_status", {
+      movie_id: "missing-id",
+      status: "переглянуто",
+    }),
+    {
+      message: {
+        role: "assistant",
+        content: "Помилка: запис з ID missing-id не знайдено.",
+      },
+    },
+  ];
+  const service = createAiAgentService({
+    chat: async () => responses.shift(),
+    getMovies: async () => movies,
+  });
+
+  const result = await service.runAiAgent(
+    "Познач запис ID missing-id як переглянуто."
+  );
+
+  assert.deepEqual(
+    result.actions.map(({ tool }) => tool),
+    ["list_movies", "update_status"]
+  );
+  assert.match(result.actions[1].result, /^Error: Запис з ID/u);
+  assert.match(result.answer, /не знайдено/u);
+});
+
 test("reports model timeouts and unavailability explicitly", async () => {
   const timeoutError = new Error("Request aborted");
   timeoutError.name = "AbortError";

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import './App.css'
+import AiAgentPanel from './components/AiAgentPanel.jsx'
 import AiQuestionPanel from './components/AiQuestionPanel.jsx'
 import { filterMoviesByStatus } from './utils/filterMovies.js'
 import { sortMoviesByTitle } from './utils/sortMovies.js'
@@ -279,10 +280,14 @@ function App() {
     [movies, statusFilter],
   )
 
-  function retryMovieListLoad() {
+  function refreshMovies() {
     setIsLoadingMovies(true)
     setMovieListError('')
     setListRefresh((currentRefresh) => currentRefresh + 1)
+  }
+
+  function retryMovieListLoad() {
+    refreshMovies()
   }
 
   return (
@@ -659,6 +664,7 @@ function App() {
         )}
       </section>
 
+      <AiAgentPanel onAgentComplete={refreshMovies} />
       <AiQuestionPanel />
     </main>
   )

@@ -32,7 +32,7 @@ const tools = [
     function: {
       name: "list_movies",
       description:
-        "Читає список фільмів і серіалів, необов'язково відфільтрований за точним статусом і частиною назви жанру.",
+        "Читає записи колекції. Використовуй для будь-якого запиту про записи користувача, рекомендації зі списку або перевірки, чи існує фільм чи серіал. Перед оновленням статусу обов'язково знайди запис тут.",
       parameters: {
         type: "object",
         properties: {
@@ -94,6 +94,48 @@ function parseToolArguments(value) {
 
 function errorText(error) {
   return `Error: ${error instanceof Error ? error.message : String(error)}`;
+}
+
+function getRequiredTools(message) {
+  if (/(видал|delete|remove)/iu.test(message)) {
+    return [];
+  }
+
+  const requiredTools = [];
+  if (/(сьогодні|сьогодн|цього тиж|цей тиж|на тижні|today|this week)/iu.test(message)) {
+    requiredTools.push("get_today");
+  }
+  if (/(фільм|серіал|колекц|спис|запис|реліз|перегляд|подив)/iu.test(message)) {
+    requiredTools.push("list_movies");
+  }
+  if (
+    /(познач|змін.{0,12}статус|онов.{0,12}статус|перевед.{0,20}(?:у|в)|mark|set status)/iu.test(
+      message
+    ) &&
+    !/(не змін|нічого не зм)/iu.test(message)
+  ) {
+    requiredTools.push("update_status");
+  }
+  return requiredTools;
+}
+
+function missingRequiredTools(message, actions) {
+  return getRequiredTools(message).filter(
+    (tool) => !actions.some((action) => action.tool === tool)
+  );
+}
+
+function getRequiredToolReminder(missingTools) {
+  const instructions = {
+    get_today: "Виклич get_today і використовуй його результат.",
+    list_movies:
+      "Виклич list_movies і ґрунтуй відповідь про записи лише на його результаті.",
+    update_status:
+      "Спочатку виклич list_movies, потім update_status для рівно тих записів, які просив змінити користувач. Якщо користувач явно надав ID, використай саме його, навіть якщо його немає в результаті списку, щоб update_status повернув зрозумілу помилку. Не стверджуй, що статус змінено без успішного результату інструмента.",
+  };
+  return `Ти ще не виконав обов'язкову дію для запиту користувача. ${missingTools
+    .map((tool) => instructions[tool])
+    .join(" ")}`;
 }
 
 export function createAiAgentService({
@@ -197,7 +239,7 @@ export function createAiAgentService({
           model: MODEL,
           messages,
           tools,
-          options: { temperature: 0.2 },
+          options: { temperature: 0 },
           signal: controller.signal,
         });
         const assistantMessage = response.message;
@@ -210,6 +252,30 @@ export function createAiAgentService({
           const answer = assistantMessage.content.trim();
           if (!answer) {
             throw new Error("Модель повернула порожню відповідь.");
+          }
+
+          const missingTools = missingRequiredTools(message, actions);
+          if (missingTools.length && iteration < MAX_ITERATIONS - 1) {
+            messages.push(assistantMessage);
+            messages.push({
+              role: "user",
+              content: getRequiredToolReminder(missingTools),
+            });
+            continue;
+          }
+          if (missingTools.includes("update_status")) {
+            return {
+              answer:
+                "Не вдалося підтвердити зміну статусу: інструмент оновлення не було виконано. Запис не змінено.",
+              actions,
+            };
+          }
+          if (missingTools.length) {
+            return {
+              answer:
+                "Не вдалося перевірити запит необхідними інструментами. Спробуйте ще раз.",
+              actions,
+            };
           }
           return { answer, actions };
         }

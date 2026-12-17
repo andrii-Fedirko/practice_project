@@ -6,6 +6,7 @@ import { AI_OUTPUT_TOKEN_LIMIT } from "./aiLimits.js";
 import { ollama } from "./ollamaClient.js";
 import { logAiCall } from "./aiTelemetry.js";
 import { wrapPromptData } from "./promptData.js";
+import { validateAi1Result } from "./aiEvaluation.js";
 
 const MODEL = process.env.OLLAMA_CHAT_MODEL || "qwen3:4b-instruct";
 
@@ -77,6 +78,10 @@ export async function analyzeReview(
 
     const parsed = JSON.parse(response.message.content);
     const validated = ReviewResultSchema.parse(parsed);
+
+    if (!validateAi1Result(validated)) {
+      throw new Error("AI_INVALID_JSON");
+    }
 
     return validated;
   } catch (error) {

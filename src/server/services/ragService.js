@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
+import { AI_OUTPUT_TOKEN_LIMIT } from "./aiLimits.js";
 import { createQuestionEmbedding } from "./embeddingService.js";
 import { ollama } from "./ollamaClient.js";
 import { searchSimilar } from "./vectorStore.js";
@@ -96,7 +97,10 @@ export async function answerQuestion(question) {
         { role: "system", content: ai2SystemPrompt },
         { role: "user", content: buildQuestionPrompt(matches, question.trim()) },
       ],
-      options: { temperature: 0.2 },
+      options: {
+        temperature: 0.2,
+        num_predict: AI_OUTPUT_TOKEN_LIMIT,
+      },
     });
     answer = response.message?.content?.trim();
     if (!answer) {

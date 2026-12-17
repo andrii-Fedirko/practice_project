@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { z } from "zod";
+import { AI_OUTPUT_TOKEN_LIMIT } from "./aiLimits.js";
 import { ollama } from "./ollamaClient.js";
 
 const MODEL = process.env.OLLAMA_CHAT_MODEL || "qwen3:4b-instruct";
@@ -56,6 +57,7 @@ export async function analyzeReview(reviewText) {
       format: reviewJsonSchema,
       options: {
         temperature: 0.2,
+        num_predict: AI_OUTPUT_TOKEN_LIMIT,
       },
     });
 

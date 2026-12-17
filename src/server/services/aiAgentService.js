@@ -5,6 +5,7 @@ import {
   updateMovie as updateRepositoryMovie,
 } from "../repositories/movieRepository.js";
 import { validStatuses } from "../validation/movieInput.js";
+import { AI_OUTPUT_TOKEN_LIMIT } from "./aiLimits.js";
 import { ollama } from "./ollamaClient.js";
 
 const MODEL = process.env.OLLAMA_CHAT_MODEL || "qwen3:4b-instruct";
@@ -229,7 +230,10 @@ export function createAiAgentService({
           model: MODEL,
           messages,
           tools,
-          options: { temperature: 0 },
+          options: {
+            temperature: 0,
+            num_predict: AI_OUTPUT_TOKEN_LIMIT,
+          },
         });
         const assistantMessage = response.message;
         if (!assistantMessage || typeof assistantMessage.content !== "string") {

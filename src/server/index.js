@@ -20,6 +20,12 @@ import {
 } from "./services/movieIndexingService.js";
 import { answerQuestion } from "./services/ragService.js";
 import { runAiAgent } from "./services/aiAgentService.js";
+import {
+  AI_LONG_INPUT_LIMIT,
+  AI_SHORT_INPUT_LIMIT,
+  createAiRateLimiter,
+  exceedsTextLimit,
+} from "./services/aiLimits.js";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -35,6 +41,7 @@ function logAiFailure(route, error) {
 
 app.use(cors());
 app.use(express.json());
+app.use("/api/ai", createAiRateLimiter());
 
 app.get("/api/health", (req, res) => {
   res.json({
@@ -46,6 +53,12 @@ app.get("/api/health", (req, res) => {
 
 // Основний робочий маршрут AI-1 для аналізу відгуку (Кроки 6-7)
 app.post("/api/ai/analyze-review", async (req, res) => {
+  if (exceedsTextLimit(req.body?.reviewText, AI_LONG_INPUT_LIMIT)) {
+    return res.status(400).json({
+      error: "Текст відгуку має бути не довшим за 4000 символів.",
+    });
+  }
+
   try {
     const { reviewText } = req.body;
     const result = await analyzeReview(reviewText);
@@ -77,6 +90,12 @@ app.post("/api/ai/reindex", async (req, res) => {
 });
 
 app.post("/api/ai/ask", async (req, res) => {
+  if (exceedsTextLimit(req.body?.question, AI_SHORT_INPUT_LIMIT)) {
+    return res.status(400).json({
+      error: "Запитання має бути не довшим за 1000 символів.",
+    });
+  }
+
   try {
     const result = await answerQuestion(req.body?.question);
     return res.json(result);
@@ -94,6 +113,12 @@ app.post("/api/ai/ask", async (req, res) => {
 });
 
 app.post("/api/ai/agent", async (req, res) => {
+  if (exceedsTextLimit(req.body?.message, AI_SHORT_INPUT_LIMIT)) {
+    return res.status(400).json({
+      error: "Запит до AI-агента має бути не довшим за 1000 символів.",
+    });
+  }
+
   try {
     const result = await runAiAgent(req.body?.message);
     return res.json(result);

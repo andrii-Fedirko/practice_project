@@ -244,3 +244,17 @@ test("reports model timeouts and unavailability explicitly", async () => {
     { message: "AI_UNAVAILABLE" }
   );
 });
+
+test("limits agent output to 500 tokens", async () => {
+  let requestOptions;
+  const service = createAiAgentService({
+    chat: async (request) => {
+      requestOptions = request.options;
+      return { message: { role: "assistant", content: "Відповідь." } };
+    },
+  });
+
+  await service.runAiAgent("Загальний запит");
+
+  assert.equal(requestOptions.num_predict, 500);
+});

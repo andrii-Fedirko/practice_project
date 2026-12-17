@@ -4,6 +4,7 @@ import { fileURLToPath } from "url";
 import { z } from "zod";
 import { AI_OUTPUT_TOKEN_LIMIT } from "./aiLimits.js";
 import { ollama } from "./ollamaClient.js";
+import { logAiCall } from "./aiTelemetry.js";
 
 const MODEL = process.env.OLLAMA_CHAT_MODEL || "qwen3:4b-instruct";
 
@@ -42,11 +43,15 @@ const reviewJsonSchema = {
   required: ["rating", "mood"],
 };
 
-export async function analyzeReview(reviewText) {
+export async function analyzeReview(
+  reviewText,
+  feature = "analyze-review"
+) {
   if (!reviewText || !reviewText.trim()) {
     throw new Error("EMPTY_INPUT");
   }
 
+  const startedAt = Date.now();
   try {
     const response = await ollama.chat({
       model: MODEL,
@@ -60,12 +65,22 @@ export async function analyzeReview(reviewText) {
         num_predict: AI_OUTPUT_TOKEN_LIMIT,
       },
     });
+    logAiCall({
+      feature,
+      durationMs: Date.now() - startedAt,
+      response,
+    });
 
     const parsed = JSON.parse(response.message.content);
     const validated = ReviewResultSchema.parse(parsed);
 
     return validated;
   } catch (error) {
+    logAiCall({
+      feature,
+      durationMs: Date.now() - startedAt,
+      errorCode: error?.code || error?.name || "unknown",
+    });
     if (error.name === "AbortError") {
       throw new Error("AI_TIMEOUT");
     }

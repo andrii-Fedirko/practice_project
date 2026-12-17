@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { AI_OUTPUT_TOKEN_LIMIT } from "./aiLimits.js";
 import { createQuestionEmbedding } from "./embeddingService.js";
 import { ollama } from "./ollamaClient.js";
+import { logAiCall } from "./aiTelemetry.js";
 import { searchSimilar } from "./vectorStore.js";
 
 const MODEL = process.env.OLLAMA_CHAT_MODEL || "qwen3:4b-instruct";
@@ -64,14 +65,14 @@ export function recoverGroundedLikedComedyAnswer(question, matches, answer) {
   return `Вам сподобалися: ${titles} ${citations}.`;
 }
 
-export async function answerQuestion(question) {
+export async function answerQuestion(question, feature = "rag") {
   if (typeof question !== "string" || !question.trim()) {
     throw new Error("EMPTY_QUESTION");
   }
 
   let questionVector;
   try {
-    questionVector = await createQuestionEmbedding(question.trim());
+    questionVector = await createQuestionEmbedding(question.trim(), feature);
   } catch (error) {
     console.error("Could not embed AI question", {
       errorCode: error?.code || error?.name || "unknown",
@@ -90,6 +91,7 @@ export async function answerQuestion(question) {
   }
 
   let answer;
+  const startedAt = Date.now();
   try {
     const response = await ollama.chat({
       model: MODEL,
@@ -102,11 +104,21 @@ export async function answerQuestion(question) {
         num_predict: AI_OUTPUT_TOKEN_LIMIT,
       },
     });
+    logAiCall({
+      feature,
+      durationMs: Date.now() - startedAt,
+      response,
+    });
     answer = response.message?.content?.trim();
     if (!answer) {
       throw new Error("Empty chat response.");
     }
   } catch (error) {
+    logAiCall({
+      feature,
+      durationMs: Date.now() - startedAt,
+      errorCode: error?.code || error?.name || "unknown",
+    });
     console.error("Could not generate AI answer", {
       errorCode: error?.code || error?.name || "unknown",
     });

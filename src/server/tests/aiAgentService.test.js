@@ -258,3 +258,47 @@ test("limits agent output to 500 tokens", async () => {
 
   assert.equal(requestOptions.num_predict, 500);
 });
+
+test("logs agent duration and summed token counters", async () => {
+  const responses = [
+    {
+      message: {
+        role: "assistant",
+        content: "",
+        tool_calls: [
+          { function: { name: "get_today", arguments: {} } },
+        ],
+      },
+      prompt_eval_count: 10,
+      eval_count: 4,
+    },
+    {
+      message: { role: "assistant", content: "Відповідь." },
+      prompt_eval_count: 20,
+      eval_count: 6,
+    },
+  ];
+  const telemetryEntries = [];
+  let currentTime = 100;
+  const service = createAiAgentService({
+    chat: async () => {
+      currentTime += 5;
+      return responses.shift();
+    },
+    telemetry: (entry) => telemetryEntries.push(entry),
+    now: () => currentTime,
+  });
+
+  await service.runAiAgent("Загальний запит");
+
+  assert.equal(telemetryEntries.length, 3);
+  assert.deepEqual(
+    {
+      inputTokens: telemetryEntries[2].inputTokens,
+      outputTokens: telemetryEntries[2].outputTokens,
+      stepCount: telemetryEntries[2].stepCount,
+    },
+    { inputTokens: 30, outputTokens: 10, stepCount: 2 }
+  );
+  assert.equal(telemetryEntries[2].durationMs >= 0, true);
+});

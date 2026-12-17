@@ -1,3 +1,29 @@
+# AI call telemetry (Крок 5)
+
+Структуровані записи логуються для викликів Ollama: `feature`, `durationMs`,
+`inputTokens`, `outputTokens`, `status`, а для агента — `step`/`stepCount`.
+У логах немає тексту користувача, секретів або персональних даних.
+
+## Шаблон замірів
+
+| Дата/час | Функція (`feature`) | Тривалість (мс) | Вхідні токени | Вихідні токени | Статус | Примітка |
+|---|---|---:|---:|---:|---|---|
+| YYYY-MM-DD HH:mm:ss | `analyze-review` | TBD | TBD | TBD | success/error | |
+| YYYY-MM-DD HH:mm:ss | `rag` | TBD | TBD | TBD | success/error | |
+| YYYY-MM-DD HH:mm:ss | `ai-agent` | TBD | TBD | TBD | success/error | Сума по кроках |
+| YYYY-MM-DD HH:mm:ss | `embedding` | TBD | TBD | TBD | success/error | |
+
+Після кількох реальних запусків визначити найповільнішу функцію:
+
+| Функція | Середня тривалість (мс) | Максимальна тривалість (мс) | Кількість вимірів | Висновок |
+|---|---:|---:|---:|---|
+| `analyze-review` | TBD | TBD | TBD | |
+| `rag` | TBD | TBD | TBD | |
+| `ai-agent` | TBD | TBD | TBD | Найповільніша: TBD |
+| `embedding` | TBD | TBD | TBD | |
+
+Якщо модель не повертає лічильники токенів, у полі запису має бути `null`.
+
 | Step | Prompt (short) | What AI did | What I fixed |
 |------|----------------|-------------|--------------|
 | 3–4 | Налаштування rules та навички add-crud-feature | Перевірило налаштування .github для проєкту WatchLog; інструкції підключалися за контекстом задачі | Перевірив відповідність полів (title, genre, status, review) варіанту 19 |

@@ -1,9 +1,7 @@
-import { Ollama } from "ollama";
+import { ollama } from "./ollamaClient.js";
+import { logAiCall } from "./aiTelemetry.js";
 
 const EMBEDDING_DIMENSIONS = 768;
-const ollama = new Ollama({
-  host: process.env.OLLAMA_ENDPOINT || "http://localhost:11434",
-});
 const MODEL = process.env.OLLAMA_EMBEDDING_MODEL || "embeddinggemma";
 const SEARCH_QUERY_EXPANSIONS = [
   {
@@ -34,13 +32,29 @@ export function validateEmbeddingVector(vector) {
   return vector;
 }
 
-export async function createEmbedding(text) {
-  const response = await ollama.embed({
-    model: MODEL,
-    input: text,
-  });
+export async function createEmbedding(text, feature = "embedding") {
+  const startedAt = Date.now();
 
-  return validateEmbeddingVector(response.embeddings?.[0]);
+  try {
+    const response = await ollama.embed({
+      model: MODEL,
+      input: text,
+    });
+    logAiCall({
+      feature,
+      durationMs: Date.now() - startedAt,
+      response,
+    });
+
+    return validateEmbeddingVector(response.embeddings?.[0]);
+  } catch (error) {
+    logAiCall({
+      feature,
+      durationMs: Date.now() - startedAt,
+      errorCode: error?.code || error?.name || "unknown",
+    });
+    throw error;
+  }
 }
 
 export function expandSearchQuestion(question) {
@@ -54,6 +68,9 @@ export function expandSearchQuestion(question) {
     : question;
 }
 
-export async function createQuestionEmbedding(question) {
-  return createEmbedding(expandSearchQuestion(question));
+export async function createQuestionEmbedding(
+  question,
+  feature = "embedding"
+) {
+  return createEmbedding(expandSearchQuestion(question), feature);
 }

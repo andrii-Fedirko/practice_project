@@ -14,14 +14,14 @@ test("builds a numbered context followed by the user's question", () => {
       ],
       "Which comedies did I like?"
     ),
-    "CONTEXT:\n[1]\nTitle: Game Night\nReview: I liked this comedy.\n\n[2]\nTitle: Paddington 2\nReview: I enjoyed this comedy.\n\nQUESTION:\nWhich comedies did I like?"
+    "<context>\n[1]\nTitle: Game Night\nReview: I liked this comedy.\n\n[2]\nTitle: Paddington 2\nReview: I enjoyed this comedy.\n</context>\n\n<question>\nWhich comedies did I like?\n</question>"
   );
 });
 
 test("clearly represents empty retrieval context", () => {
   assert.equal(
     buildQuestionPrompt([], "What is my favorite color?"),
-    "CONTEXT:\nЗаписів, що відповідають запитанню, не знайдено.\n\nQUESTION:\nWhat is my favorite color?"
+    "<context>\nЗаписів, що відповідають запитанню, не знайдено.\n</context>\n\n<question>\nWhat is my favorite color?\n</question>"
   );
 });
 

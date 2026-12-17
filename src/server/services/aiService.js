@@ -1,12 +1,12 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { Ollama } from "ollama";
 import { z } from "zod";
-
-const ollama = new Ollama({
-  host: process.env.OLLAMA_ENDPOINT || "http://localhost:11434",
-});
+import { AI_OUTPUT_TOKEN_LIMIT } from "./aiLimits.js";
+import { ollama } from "./ollamaClient.js";
+import { logAiCall } from "./aiTelemetry.js";
+import { wrapPromptData } from "./promptData.js";
+import { validateAi1Result } from "./aiEvaluation.js";
 
 const MODEL = process.env.OLLAMA_CHAT_MODEL || "qwen3:4b-instruct";
 
@@ -45,32 +45,51 @@ const reviewJsonSchema = {
   required: ["rating", "mood"],
 };
 
-export async function analyzeReview(reviewText) {
+export async function analyzeReview(
+  reviewText,
+  feature = "analyze-review"
+) {
   if (!reviewText || !reviewText.trim()) {
     throw new Error("EMPTY_INPUT");
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 180_000);
-
+  const startedAt = Date.now();
   try {
     const response = await ollama.chat({
       model: MODEL,
       messages: [
         { role: "system", content: ai1SystemPrompt },
-        { role: "user", content: reviewText.trim() },
+        {
+          role: "user",
+          content: wrapPromptData("user_text", reviewText.trim()),
+        },
       ],
       format: reviewJsonSchema,
       options: {
         temperature: 0.2,
+        num_predict: AI_OUTPUT_TOKEN_LIMIT,
       },
+    });
+    logAiCall({
+      feature,
+      durationMs: Date.now() - startedAt,
+      response,
     });
 
     const parsed = JSON.parse(response.message.content);
     const validated = ReviewResultSchema.parse(parsed);
 
+    if (!validateAi1Result(validated)) {
+      throw new Error("AI_INVALID_JSON");
+    }
+
     return validated;
   } catch (error) {
+    logAiCall({
+      feature,
+      durationMs: Date.now() - startedAt,
+      errorCode: error?.code || error?.name || "unknown",
+    });
     if (error.name === "AbortError") {
       throw new Error("AI_TIMEOUT");
     }
@@ -78,7 +97,5 @@ export async function analyzeReview(reviewText) {
       throw new Error("AI_INVALID_JSON");
     }
     throw new Error("AI_UNAVAILABLE");
-  } finally {
-    clearTimeout(timeoutId);
   }
 }

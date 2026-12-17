@@ -11,18 +11,18 @@ export async function saveMovieEmbedding(movie) {
   await saveEmbedding(movie.id, content, vector);
 }
 
-export async function saveMovieEmbeddingSafely(movie) {
-  try {
-    await saveMovieEmbedding(movie);
-  } catch (error) {
-    console.error(`Could not index movie ${movie.id}:`, error);
-  }
+export function saveMovieEmbeddingSafely(movie) {
+  void saveMovieEmbedding(movie).catch((error) => {
+    console.error("Could not index movie", {
+      errorCode: error?.code || error?.name || "unknown",
+    });
+  });
 }
 
-export async function deleteMovieEmbeddingSafely(movieId) {
-  try {
-    await deleteEmbedding(movieId);
-  } catch (error) {
-    console.error(`Could not delete embedding for movie ${movieId}:`, error);
-  }
+export function deleteMovieEmbeddingSafely(movieId) {
+  void deleteEmbedding(movieId).catch((error) => {
+    console.error("Could not delete embedding", {
+      errorCode: error?.code || error?.name || "unknown",
+    });
+  });
 }

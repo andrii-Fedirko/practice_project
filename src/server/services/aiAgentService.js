@@ -1,18 +1,17 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Ollama } from "ollama";
 import {
   getMovies as getRepositoryMovies,
   updateMovie as updateRepositoryMovie,
 } from "../repositories/movieRepository.js";
 import { validStatuses } from "../validation/movieInput.js";
+import { AI_OUTPUT_TOKEN_LIMIT } from "./aiLimits.js";
+import { ollama } from "./ollamaClient.js";
+import { getAiTokenCounts, logAiCall } from "./aiTelemetry.js";
+import { wrapPromptData } from "./promptData.js";
 
-const ollama = new Ollama({
-  host: process.env.OLLAMA_ENDPOINT || "http://localhost:11434",
-});
 const MODEL = process.env.OLLAMA_CHAT_MODEL || "qwen3:4b-instruct";
 const MAX_ITERATIONS = 5;
-const REQUEST_TIMEOUT_MS = 180_000;
 const systemPromptPath = fileURLToPath(
   new URL("../Prompts/ai3-system.txt", import.meta.url)
 );
@@ -143,6 +142,8 @@ export function createAiAgentService({
   getMovies = getRepositoryMovies,
   updateMovie = updateRepositoryMovie,
   clock = () => new Date(),
+  telemetry = logAiCall,
+  now = () => Date.now(),
 } = {}) {
   async function invokeTool(name, rawArguments, actions, state) {
     let args;
@@ -216,7 +217,7 @@ export function createAiAgentService({
     return typeof result === "string" ? result : JSON.stringify(result);
   }
 
-  async function runAiAgent(message) {
+  async function runAiAgent(message, feature = "ai-agent") {
     if (typeof message !== "string" || !message.trim()) {
       throw new Error("AI_EMPTY_INPUT");
     }
@@ -225,23 +226,60 @@ export function createAiAgentService({
     const state = { hasListedMovies: false };
     const messages = [
       { role: "system", content: ai3SystemPrompt },
-      { role: "user", content: message.trim() },
+      {
+        role: "user",
+        content: wrapPromptData("user_request", message.trim()),
+      },
     ];
-    const controller = new AbortController();
-    const timeoutId = setTimeout(
-      () => controller.abort(),
-      REQUEST_TIMEOUT_MS
-    );
+    const agentStartedAt = now();
+    let totalInputTokens = 0;
+    let totalOutputTokens = 0;
+    let inputTokenSamples = 0;
+    let outputTokenSamples = 0;
+    let stepCount = 0;
+    let agentErrorCode;
 
     try {
       for (let iteration = 0; iteration < MAX_ITERATIONS; iteration += 1) {
-        const response = await chat({
-          model: MODEL,
-          messages,
-          tools,
-          options: { temperature: 0 },
-          signal: controller.signal,
-        });
+        const stepStartedAt = now();
+        let response;
+
+        try {
+          response = await chat({
+            model: MODEL,
+            messages,
+            tools,
+            options: {
+              temperature: 0,
+              num_predict: AI_OUTPUT_TOKEN_LIMIT,
+            },
+          });
+          telemetry({
+            feature,
+            durationMs: now() - stepStartedAt,
+            response,
+            step: iteration + 1,
+          });
+          const { inputTokens, outputTokens } = getAiTokenCounts(response);
+          if (inputTokens !== null) {
+            totalInputTokens += inputTokens;
+            inputTokenSamples += 1;
+          }
+          if (outputTokens !== null) {
+            totalOutputTokens += outputTokens;
+            outputTokenSamples += 1;
+          }
+          stepCount += 1;
+        } catch (error) {
+          telemetry({
+            feature,
+            durationMs: now() - stepStartedAt,
+            errorCode: error?.code || error?.name || "unknown",
+            step: iteration + 1,
+          });
+          throw error;
+        }
+
         const assistantMessage = response.message;
         if (!assistantMessage || typeof assistantMessage.content !== "string") {
           throw new Error("Модель повернула некоректну відповідь.");
@@ -289,7 +327,10 @@ export function createAiAgentService({
             actions,
             state
           );
-          messages.push({ role: "tool", content: result });
+          messages.push({
+            role: "tool",
+            content: wrapPromptData("tool_result", result),
+          });
         }
       }
 
@@ -299,13 +340,23 @@ export function createAiAgentService({
         actions,
       };
     } catch (error) {
-      if (controller.signal.aborted || error.name === "AbortError") {
+      agentErrorCode = error?.code || error?.name || "unknown";
+      if (error.name === "AbortError") {
         throw new Error("AI_TIMEOUT");
       }
-      console.error("AI agent request failed:", error);
+      console.error("AI agent request failed", {
+        errorCode: error?.code || error?.name || "unknown",
+      });
       throw new Error("AI_UNAVAILABLE");
     } finally {
-      clearTimeout(timeoutId);
+      telemetry({
+        feature,
+        durationMs: now() - agentStartedAt,
+        inputTokens: inputTokenSamples ? totalInputTokens : null,
+        outputTokens: outputTokenSamples ? totalOutputTokens : null,
+        errorCode: agentErrorCode,
+        stepCount,
+      });
     }
   }
 

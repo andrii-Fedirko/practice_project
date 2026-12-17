@@ -1,12 +1,12 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Ollama } from "ollama";
+import { AI_OUTPUT_TOKEN_LIMIT } from "./aiLimits.js";
 import { createQuestionEmbedding } from "./embeddingService.js";
+import { ollama } from "./ollamaClient.js";
+import { logAiCall } from "./aiTelemetry.js";
+import { wrapPromptData } from "./promptData.js";
 import { searchSimilar } from "./vectorStore.js";
 
-const ollama = new Ollama({
-  host: process.env.OLLAMA_ENDPOINT || "http://localhost:11434",
-});
 const MODEL = process.env.OLLAMA_CHAT_MODEL || "qwen3:4b-instruct";
 const promptPath = fileURLToPath(
   new URL("../Prompts/ai2-system.txt", import.meta.url)
@@ -20,7 +20,10 @@ export function buildQuestionPrompt(matches, question) {
         .join("\n\n")
     : "Записів, що відповідають запитанню, не знайдено.";
 
-  return `CONTEXT:\n${context}\n\nQUESTION:\n${question}`;
+  return `${wrapPromptData("context", context)}\n\n${wrapPromptData(
+    "question",
+    question
+  )}`;
 }
 
 export function recoverGroundedLikedComedyAnswer(question, matches, answer) {
@@ -66,16 +69,18 @@ export function recoverGroundedLikedComedyAnswer(question, matches, answer) {
   return `Вам сподобалися: ${titles} ${citations}.`;
 }
 
-export async function answerQuestion(question) {
+export async function answerQuestion(question, feature = "rag") {
   if (typeof question !== "string" || !question.trim()) {
     throw new Error("EMPTY_QUESTION");
   }
 
   let questionVector;
   try {
-    questionVector = await createQuestionEmbedding(question.trim());
+    questionVector = await createQuestionEmbedding(question.trim(), feature);
   } catch (error) {
-    console.error("Could not embed AI question:", error);
+    console.error("Could not embed AI question", {
+      errorCode: error?.code || error?.name || "unknown",
+    });
     throw new Error("OLLAMA_UNAVAILABLE");
   }
 
@@ -83,11 +88,14 @@ export async function answerQuestion(question) {
   try {
     matches = await searchSimilar(questionVector, 3);
   } catch (error) {
-    console.error("Could not search movie embeddings:", error);
+    console.error("Could not search movie embeddings", {
+      errorCode: error?.code || error?.name || "unknown",
+    });
     throw new Error("DATABASE_UNAVAILABLE");
   }
 
   let answer;
+  const startedAt = Date.now();
   try {
     const response = await ollama.chat({
       model: MODEL,
@@ -95,14 +103,29 @@ export async function answerQuestion(question) {
         { role: "system", content: ai2SystemPrompt },
         { role: "user", content: buildQuestionPrompt(matches, question.trim()) },
       ],
-      options: { temperature: 0.2 },
+      options: {
+        temperature: 0.2,
+        num_predict: AI_OUTPUT_TOKEN_LIMIT,
+      },
+    });
+    logAiCall({
+      feature,
+      durationMs: Date.now() - startedAt,
+      response,
     });
     answer = response.message?.content?.trim();
     if (!answer) {
       throw new Error("Empty chat response.");
     }
   } catch (error) {
-    console.error("Could not generate AI answer:", error);
+    logAiCall({
+      feature,
+      durationMs: Date.now() - startedAt,
+      errorCode: error?.code || error?.name || "unknown",
+    });
+    console.error("Could not generate AI answer", {
+      errorCode: error?.code || error?.name || "unknown",
+    });
     throw new Error("OLLAMA_UNAVAILABLE");
   }
 

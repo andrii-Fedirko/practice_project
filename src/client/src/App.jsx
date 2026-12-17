@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import './App.css'
 import AiAgentPanel from './components/AiAgentPanel.jsx'
 import AiQuestionPanel from './components/AiQuestionPanel.jsx'
+import {
+  createAiHttpError,
+  getAiRequestError,
+} from './utils/aiError.js'
 import { filterMoviesByStatus } from './utils/filterMovies.js'
 import { sortMoviesByTitle } from './utils/sortMovies.js'
 
@@ -122,8 +126,10 @@ function App() {
       const analysis = await analysisResponse.json()
 
       if (!analysisResponse.ok) {
-        throw new Error(
-          analysis?.error || 'Не вдалося проаналізувати відгук.',
+        throw createAiHttpError(
+          analysisResponse.status,
+          analysis,
+          'Не вдалося проаналізувати відгук.',
         )
       }
       if (
@@ -143,19 +149,12 @@ function App() {
         mood: analysis.mood,
       }))
     } catch (requestError) {
-      if (requestError instanceof TypeError) {
-        setAnalysisError(
-          'Не вдалося зв’язатися із сервісом AI. Перевірте, чи запущено сервер.',
-        )
-      } else if (requestError instanceof SyntaxError) {
-        setAnalysisError('Сервер повернув некоректну відповідь. Спробуйте ще раз.')
-      } else {
-        setAnalysisError(
-          requestError instanceof Error
-            ? requestError.message
-            : 'Не вдалося проаналізувати відгук. Спробуйте ще раз.',
-        )
-      }
+      setAnalysisError(
+        getAiRequestError(
+          requestError,
+          'Не вдалося проаналізувати відгук. Спробуйте ще раз.',
+        ),
+      )
     } finally {
       setIsAnalyzingReview(false)
     }

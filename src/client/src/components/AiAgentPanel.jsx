@@ -1,16 +1,8 @@
 import { useState } from 'react'
-
-function getRequestError(error) {
-  if (error instanceof TypeError) {
-    return 'Не вдалося зв’язатися із сервером. Перевірте, чи запущено backend.'
-  }
-  if (error instanceof SyntaxError) {
-    return 'Сервер повернув некоректну відповідь. Спробуйте ще раз.'
-  }
-  return error instanceof Error
-    ? error.message
-    : 'Не вдалося виконати запит. Спробуйте ще раз.'
-}
+import {
+  createAiHttpError,
+  getAiRequestError,
+} from '../utils/aiError.js'
 
 function formatValue(value) {
   if (typeof value === 'string') {
@@ -47,8 +39,10 @@ function AiAgentPanel({ onAgentComplete }) {
       const agentResult = await response.json()
 
       if (!response.ok) {
-        throw new Error(
-          agentResult?.error || 'Не вдалося виконати запит до AI-агента.',
+        throw createAiHttpError(
+          response.status,
+          agentResult,
+          'Не вдалося виконати запит до AI-агента.',
         )
       }
       if (
@@ -62,7 +56,12 @@ function AiAgentPanel({ onAgentComplete }) {
       setResult(agentResult)
       onAgentComplete()
     } catch (requestError) {
-      setError(getRequestError(requestError))
+      setError(
+        getAiRequestError(
+          requestError,
+          'Не вдалося виконати запит. Спробуйте ще раз.',
+        ),
+      )
     } finally {
       setIsRunning(false)
     }

@@ -4,6 +4,7 @@ import { AI_OUTPUT_TOKEN_LIMIT } from "./aiLimits.js";
 import { createQuestionEmbedding } from "./embeddingService.js";
 import { ollama } from "./ollamaClient.js";
 import { logAiCall } from "./aiTelemetry.js";
+import { wrapPromptData } from "./promptData.js";
 import { searchSimilar } from "./vectorStore.js";
 
 const MODEL = process.env.OLLAMA_CHAT_MODEL || "qwen3:4b-instruct";
@@ -19,7 +20,10 @@ export function buildQuestionPrompt(matches, question) {
         .join("\n\n")
     : "Записів, що відповідають запитанню, не знайдено.";
 
-  return `CONTEXT:\n${context}\n\nQUESTION:\n${question}`;
+  return `${wrapPromptData("context", context)}\n\n${wrapPromptData(
+    "question",
+    question
+  )}`;
 }
 
 export function recoverGroundedLikedComedyAnswer(question, matches, answer) {

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AI_OUTPUT_TOKEN_LIMIT } from "./aiLimits.js";
 import { ollama } from "./ollamaClient.js";
 import { logAiCall } from "./aiTelemetry.js";
+import { wrapPromptData } from "./promptData.js";
 
 const MODEL = process.env.OLLAMA_CHAT_MODEL || "qwen3:4b-instruct";
 
@@ -57,7 +58,10 @@ export async function analyzeReview(
       model: MODEL,
       messages: [
         { role: "system", content: ai1SystemPrompt },
-        { role: "user", content: reviewText.trim() },
+        {
+          role: "user",
+          content: wrapPromptData("user_text", reviewText.trim()),
+        },
       ],
       format: reviewJsonSchema,
       options: {

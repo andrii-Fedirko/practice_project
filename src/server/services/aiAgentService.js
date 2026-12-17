@@ -8,6 +8,7 @@ import { validStatuses } from "../validation/movieInput.js";
 import { AI_OUTPUT_TOKEN_LIMIT } from "./aiLimits.js";
 import { ollama } from "./ollamaClient.js";
 import { getAiTokenCounts, logAiCall } from "./aiTelemetry.js";
+import { wrapPromptData } from "./promptData.js";
 
 const MODEL = process.env.OLLAMA_CHAT_MODEL || "qwen3:4b-instruct";
 const MAX_ITERATIONS = 5;
@@ -225,7 +226,10 @@ export function createAiAgentService({
     const state = { hasListedMovies: false };
     const messages = [
       { role: "system", content: ai3SystemPrompt },
-      { role: "user", content: message.trim() },
+      {
+        role: "user",
+        content: wrapPromptData("user_request", message.trim()),
+      },
     ];
     const agentStartedAt = now();
     let totalInputTokens = 0;
@@ -323,7 +327,10 @@ export function createAiAgentService({
             actions,
             state
           );
-          messages.push({ role: "tool", content: result });
+          messages.push({
+            role: "tool",
+            content: wrapPromptData("tool_result", result),
+          });
         }
       }
 

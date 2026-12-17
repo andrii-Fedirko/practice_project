@@ -1,12 +1,9 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Ollama } from "ollama";
 import { createQuestionEmbedding } from "./embeddingService.js";
+import { ollama } from "./ollamaClient.js";
 import { searchSimilar } from "./vectorStore.js";
 
-const ollama = new Ollama({
-  host: process.env.OLLAMA_ENDPOINT || "http://localhost:11434",
-});
 const MODEL = process.env.OLLAMA_CHAT_MODEL || "qwen3:4b-instruct";
 const promptPath = fileURLToPath(
   new URL("../Prompts/ai2-system.txt", import.meta.url)
@@ -75,7 +72,9 @@ export async function answerQuestion(question) {
   try {
     questionVector = await createQuestionEmbedding(question.trim());
   } catch (error) {
-    console.error("Could not embed AI question:", error);
+    console.error("Could not embed AI question", {
+      errorCode: error?.code || error?.name || "unknown",
+    });
     throw new Error("OLLAMA_UNAVAILABLE");
   }
 
@@ -83,7 +82,9 @@ export async function answerQuestion(question) {
   try {
     matches = await searchSimilar(questionVector, 3);
   } catch (error) {
-    console.error("Could not search movie embeddings:", error);
+    console.error("Could not search movie embeddings", {
+      errorCode: error?.code || error?.name || "unknown",
+    });
     throw new Error("DATABASE_UNAVAILABLE");
   }
 
@@ -102,7 +103,9 @@ export async function answerQuestion(question) {
       throw new Error("Empty chat response.");
     }
   } catch (error) {
-    console.error("Could not generate AI answer:", error);
+    console.error("Could not generate AI answer", {
+      errorCode: error?.code || error?.name || "unknown",
+    });
     throw new Error("OLLAMA_UNAVAILABLE");
   }
 

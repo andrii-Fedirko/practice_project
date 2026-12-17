@@ -1,9 +1,6 @@
-import { Ollama } from "ollama";
+import { ollama } from "./ollamaClient.js";
 
 const EMBEDDING_DIMENSIONS = 768;
-const ollama = new Ollama({
-  host: process.env.OLLAMA_ENDPOINT || "http://localhost:11434",
-});
 const MODEL = process.env.OLLAMA_EMBEDDING_MODEL || "embeddinggemma";
 const SEARCH_QUERY_EXPANSIONS = [
   {

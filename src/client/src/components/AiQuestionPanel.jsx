@@ -1,14 +1,8 @@
 import { useState } from 'react'
-
-function getRequestError(error, fallback) {
-  if (error instanceof TypeError) {
-    return 'Не вдалося зв’язатися із сервером. Перевірте, чи запущено backend.'
-  }
-  if (error instanceof SyntaxError) {
-    return 'Сервер повернув некоректну відповідь. Спробуйте ще раз.'
-  }
-  return error instanceof Error ? error.message : fallback
-}
+import {
+  createAiHttpError,
+  getAiRequestError,
+} from '../utils/aiError.js'
 
 function AiQuestionPanel() {
   const [question, setQuestion] = useState('')
@@ -42,8 +36,10 @@ function AiQuestionPanel() {
       const answer = await response.json()
 
       if (!response.ok) {
-        throw new Error(
-          answer?.error || 'Не вдалося отримати відповідь від AI.',
+        throw createAiHttpError(
+          response.status,
+          answer,
+          'Не вдалося отримати відповідь від AI.',
         )
       }
       if (
@@ -57,7 +53,7 @@ function AiQuestionPanel() {
       setResult(answer)
     } catch (requestError) {
       setError(
-        getRequestError(
+        getAiRequestError(
           requestError,
           'Не вдалося отримати відповідь. Спробуйте ще раз.',
         ),
@@ -77,7 +73,11 @@ function AiQuestionPanel() {
       const result = await response.json()
 
       if (!response.ok) {
-        throw new Error(result?.error || 'Не вдалося оновити індекс.')
+        throw createAiHttpError(
+          response.status,
+          result,
+          'Не вдалося оновити індекс.',
+        )
       }
       if (!Number.isInteger(result?.indexed)) {
         throw new Error('Сервер повернув некоректний результат індексації.')
@@ -86,7 +86,7 @@ function AiQuestionPanel() {
       setStatus(`Індекс оновлено: ${result.indexed} записів.`)
     } catch (requestError) {
       setError(
-        getRequestError(
+        getAiRequestError(
           requestError,
           'Не вдалося оновити індекс. Перевірте сервер і базу даних.',
         ),

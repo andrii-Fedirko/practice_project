@@ -1,18 +1,14 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Ollama } from "ollama";
 import {
   getMovies as getRepositoryMovies,
   updateMovie as updateRepositoryMovie,
 } from "../repositories/movieRepository.js";
 import { validStatuses } from "../validation/movieInput.js";
+import { ollama } from "./ollamaClient.js";
 
-const ollama = new Ollama({
-  host: process.env.OLLAMA_ENDPOINT || "http://localhost:11434",
-});
 const MODEL = process.env.OLLAMA_CHAT_MODEL || "qwen3:4b-instruct";
 const MAX_ITERATIONS = 5;
-const REQUEST_TIMEOUT_MS = 180_000;
 const systemPromptPath = fileURLToPath(
   new URL("../Prompts/ai3-system.txt", import.meta.url)
 );
@@ -227,12 +223,6 @@ export function createAiAgentService({
       { role: "system", content: ai3SystemPrompt },
       { role: "user", content: message.trim() },
     ];
-    const controller = new AbortController();
-    const timeoutId = setTimeout(
-      () => controller.abort(),
-      REQUEST_TIMEOUT_MS
-    );
-
     try {
       for (let iteration = 0; iteration < MAX_ITERATIONS; iteration += 1) {
         const response = await chat({
@@ -240,7 +230,6 @@ export function createAiAgentService({
           messages,
           tools,
           options: { temperature: 0 },
-          signal: controller.signal,
         });
         const assistantMessage = response.message;
         if (!assistantMessage || typeof assistantMessage.content !== "string") {
@@ -299,13 +288,13 @@ export function createAiAgentService({
         actions,
       };
     } catch (error) {
-      if (controller.signal.aborted || error.name === "AbortError") {
+      if (error.name === "AbortError") {
         throw new Error("AI_TIMEOUT");
       }
-      console.error("AI agent request failed:", error);
+      console.error("AI agent request failed", {
+        errorCode: error?.code || error?.name || "unknown",
+      });
       throw new Error("AI_UNAVAILABLE");
-    } finally {
-      clearTimeout(timeoutId);
     }
   }
 

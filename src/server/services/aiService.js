@@ -1,12 +1,8 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { Ollama } from "ollama";
 import { z } from "zod";
-
-const ollama = new Ollama({
-  host: process.env.OLLAMA_ENDPOINT || "http://localhost:11434",
-});
+import { ollama } from "./ollamaClient.js";
 
 const MODEL = process.env.OLLAMA_CHAT_MODEL || "qwen3:4b-instruct";
 
@@ -50,9 +46,6 @@ export async function analyzeReview(reviewText) {
     throw new Error("EMPTY_INPUT");
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 180_000);
-
   try {
     const response = await ollama.chat({
       model: MODEL,
@@ -78,7 +71,5 @@ export async function analyzeReview(reviewText) {
       throw new Error("AI_INVALID_JSON");
     }
     throw new Error("AI_UNAVAILABLE");
-  } finally {
-    clearTimeout(timeoutId);
   }
 }

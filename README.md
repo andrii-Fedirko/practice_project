@@ -1,38 +1,45 @@
 # WatchLog
 
-Застосунок для глядачів, які дивляться фільми та серіали і хочуть вести їхній облік. Допомагає не забувати, що хотів подивитися, зберігати свої відгуки в одному місці та швидко вибирати кіно на вечір.
+WatchLog is a movie and TV-series tracker that helps viewers organize their
+watchlist, save reviews, and choose something to watch tonight.
 
-## MVP features
-- Додавання фільму або серіалу (назва, жанр, статус, відгук)
-- Перегляд списку доданих фільмів і серіалів
-- Редагування запису (зміна статусу, оновлення відгуку)
-- Видалення запису зі списку
-- Фільтрація списку за статусом перегляду
-- Автоматичне визначення оцінки (1–5) та настрою за текстом відгуку за допомогою AI (AI-1)
+![Main screen](docs/screenshots/main.png)
 
-## AI features
-- **Реалізовано (AI-1):** визначення оцінки від 1 до 5 та настрою (`positive`, `neutral`, `negative`) за текстом відгуку з можливістю ручного редагування перед збереженням.
-- **Реалізовано (AI-2):** векторні embeddings для фільмів і серіалів, автоматичне оновлення індексу під час CRUD та `POST /api/ai/reindex` для повної переіндексації.
-- **Реалізовано (AI-2):** відповіді на запитання за збереженими фільмами й відгуками через локальний RAG (`POST /api/ai/ask`).
-- **Реалізовано (AI-3):** агент підбирає записи з колекції та змінює статус за запитом (`POST /api/ai/agent`); дії агента показуються в інтерфейсі. Агент може читати записи й оновлювати статус, але не має інструмента видалення.
-- **Заплановано:**
-  - Автоматична рекомендація на вечір без окремого запиту (AI-3 уже підбирає записи на прохання користувача).
+## Features
 
-## Надійність і безпека AI
-- **Крок 3 — надійність:** запити до Ollama мають таймаут 90 секунд, до 2 ретраїв із наростаючою затримкою та безпечну обробку `503` на сервері й клієнті.
-- **Крок 4 — контроль витрат:** відповідь моделі обмежена 500 токенами, вхідні тексти мають ліміти довжини, а AI-ендпоінти — до 10 запитів за хвилину на джерело.
-- **Крок 5 — спостережуваність:** для AI-викликів структуровано логуються тривалість, токени та статус без тексту користувача чи секретів.
-- **Крок 6 — захист від prompt injection:** дані користувача, контекст, запитання та результати інструментів обгорнуті тегами й екрановані в системних промптах.
-- **Крок 7 — оцінювання:** AI-1 перевіряється набором із 5 українських кейсів за правилами `rating` і `mood`, а dev-only `/api/ai/eval` повертає звіт і `pass rate`.
+- Full CRUD for movies and TV series, including title, genre, watch status,
+  and review.
+- Filter the collection by watch status.
+- **AI-1 - Review analysis:** assess a review from 1 to 5 and classify its mood
+  as positive, neutral, or negative.
+- **AI-2 - RAG search:** ask questions about saved movies and reviews using
+  vector embeddings and retrieval-augmented generation.
+- **AI-3 - Evening agent:** request a movie recommendation for the evening;
+  the agent reads the collection and can update a selected record's status.
 
-## Technologies
-- Client: React
-- Server: Node.js, Express, Zod
-- Database: Supabase (або локальний `movies.json` за замовчуванням)
-- Local AI: Ollama (`qwen3:4b-instruct`, `embeddinggemma`)
+## Tech stack
 
-## Embedding index
-Start PostgreSQL with pgvector:
+- **Frontend:** React 19, Vite, JavaScript
+- **Backend:** Node.js, Express 5, Zod
+- **Database:** PostgreSQL with pgvector for RAG embeddings; Supabase is
+  supported, while a local `movies.json` store is used by default
+- **AI:** Ollama with `qwen3:4b-instruct` for chat and
+  `embeddinggemma` for embeddings
+- **Testing:** Node.js built-in test runner
+
+## How to run
+
+### Prerequisites
+
+- Node.js
+- Ollama, with both models installed:
+
+```powershell
+ollama pull qwen3:4b-instruct
+ollama pull embeddinggemma
+```
+
+For RAG, start PostgreSQL with pgvector and create the vector table:
 
 ```powershell
 docker run --name ragdb `
@@ -42,55 +49,90 @@ docker run --name ragdb `
   -p 5433:5432 `
   -d pgvector/pgvector:pg16
 
-docker exec -it ragdb psql -U raguser -d ragdb -c "CREATE EXTENSION IF NOT EXISTS vector;"
-docker exec -it ragdb psql -U raguser -d ragdb -c "CREATE TABLE IF NOT EXISTS record_embeddings (record_id text PRIMARY KEY, content text NOT NULL, embedding vector(768) NOT NULL);"
+docker exec -it ragdb psql -U raguser -d ragdb `
+  -c "CREATE EXTENSION IF NOT EXISTS vector;"
+
+docker exec -it ragdb psql -U raguser -d ragdb `
+  -c "CREATE TABLE IF NOT EXISTS record_embeddings (record_id text PRIMARY KEY, content text NOT NULL, embedding vector(768) NOT NULL);"
 ```
 
-Download both local Ollama models:
+Copy `src/server/.env.example` to `src/server/.env` and set the values needed
+by your environment. The server uses `RAG_DATABASE_URL` for pgvector,
+`OLLAMA_ENDPOINT` for Ollama, and `OLLAMA_CHAT_MODEL` and
+`OLLAMA_EMBEDDING_MODEL` for model selection. Supabase variables are optional
+when using the local JSON store.
+
+### Install dependencies
+
+From the project root, install the shared PostgreSQL/pgvector dependencies:
 
 ```powershell
-ollama pull embeddinggemma
-ollama pull qwen3:4b-instruct
+npm install
 ```
 
-Set `OLLAMA_ENDPOINT`, `OLLAMA_EMBEDDING_MODEL`, `OLLAMA_CHAT_MODEL`, and `RAG_DATABASE_URL` in the server process environment or `src/server/.env`. Replace the sample database password with your local value. The embedding model must return 768 dimensions. A new local WatchLog store is initialized with 12 diverse demo records, including positively reviewed comedies.
-
-### Ask about your records
-Send a question as JSON to `POST /api/ai/ask`:
-```json
-{ "question": "Які комедії мені сподобалися?" }
-```
-The response contains an `answer` and numbered `sources` from the matched records.
-
-The React app includes the same Q&A flow and an optional index-rebuild button.
-
-### AI-3 agent
-Send a natural-language request to `POST /api/ai/agent`:
-```json
-{ "message": "Що подивитися ввечері? Познач вибраний фільм «У планах»." }
-```
-The response contains the agent's `answer` and an `actions` list with each tool call, its arguments, and result. The agent uses `get_today` for the current date, `list_movies` to read and filter the collection, and `update_status` to update an existing entry's status. It reads the collection before updating, uses only the app's supported statuses, and has no delete tool. Its tool-calling loop is limited to five iterations.
-
-## How to run
-
-### AI (Ollama)
-1. Встановіть [Ollama](https://ollama.com/) та завантажте модель:
-   ```powershell
-   ollama pull qwen3:4b-instruct
-   ollama pull embeddinggemma
-   ```
-
-### Backend and client
-From the project root, run the backend and client in separate terminals:
+Then install the server dependencies:
 
 ```powershell
 Set-Location .\src\server
 npm install
-npm run dev
 ```
+
+Install the client dependencies in a separate terminal:
 
 ```powershell
 Set-Location .\src\client
 npm install
+```
+
+### Start the server
+
+From `src/server`:
+
+```powershell
 npm run dev
 ```
+
+The API runs at `http://localhost:5000`.
+
+### Start the client
+
+From `src/client`, in a second terminal:
+
+```powershell
+npm run dev
+```
+
+Open the URL printed by Vite.
+
+## Tests
+
+Run the server tests:
+
+```powershell
+Set-Location .\src\server
+npm test
+```
+
+Run the client tests:
+
+```powershell
+Set-Location .\src\client
+npm test
+```
+
+## What I learned
+
+- Integrating local AI services requires explicit timeouts, retries, input
+  limits, and clear fallback behavior so the application remains usable when
+  Ollama is unavailable.
+- Prompt injection protection and safe handling of user data are essential
+  when combining LLM output with retrieval context and tool calls.
+- AI behavior should be evaluated with repeatable test cases and telemetry,
+  not judged only by a successful demo response.
+
+## Author
+
+Andrii Fedirko
+
+- [GitHub](https://github.com/andrii-Fedirko)
+- [Portfolio](https://andrii-fedirko.github.io)
